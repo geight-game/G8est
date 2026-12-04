@@ -17,6 +17,10 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # 讀取 Settings → Environments 裡「Siteground ENV」的 Secrets（名稱要完全一致，含空格與大小寫）
+    environment:
+      name: Siteground ENV
+      url: https://g8est.geight.io
     env:
       SITE_URL: ${{ vars.SITE_URL || 'https://g8est.geight.io' }}
       SRC: G8est-prototype/g8est   # folder whose contents become the site root
