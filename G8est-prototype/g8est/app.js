@@ -247,7 +247,7 @@
   }
 
   // ---------- image export ----------
-  function drawImage() {
+  function drawImage(kv = {}) { // kv: game id -> CORS-loaded key visual
     const S = 400, GAP = 12, PAD = 36, HEAD = 120;
     const W = PAD * 2 + S * 3 + GAP * 2;
     const H = HEAD + S * 3 + GAP * 2 + PAD + 24;
@@ -285,7 +285,20 @@
       const grad = x.createLinearGradient(px, py, px + S, py + S);
       grad.addColorStop(0, `hsl(${h} 60% 42%)`); grad.addColorStop(1, `hsl(${(h + 50) % 360} 65% 28%)`);
       x.fillStyle = grad; x.fillRect(px, py, S, S);
-      x.fillStyle = "rgba(255,255,255,.85)"; x.font = "800 40px system-ui, sans-serif";
+      const im = kv[g.id];
+      if (im) {
+        // cover-fit the key visual, then darken top and bottom so the rank and title stay readable
+        const r = Math.max(S / im.naturalWidth, S / im.naturalHeight);
+        const w = im.naturalWidth * r, hh = im.naturalHeight * r;
+        x.save(); x.beginPath(); x.rect(px, py, S, S); x.clip();
+        x.drawImage(im, px + (S - w) / 2, py + (S - hh) / 2, w, hh);
+        const shade = x.createLinearGradient(0, py, 0, py + S);
+        shade.addColorStop(0, "rgba(0,0,0,.45)"); shade.addColorStop(.3, "rgba(0,0,0,0)");
+        shade.addColorStop(.55, "rgba(0,0,0,0)"); shade.addColorStop(1, "rgba(0,0,0,.85)");
+        x.fillStyle = shade; x.fillRect(px, py, S, S);
+        x.restore();
+      }
+      x.fillStyle = "rgba(255,255,255,.9)"; x.font = "800 40px system-ui, sans-serif";
       x.fillText(String(i + 1), px + 18, py + 52);
       x.fillStyle = "#fff"; x.font = "700 30px system-ui, sans-serif";
       const lines = wrap(x, g.title, S - 36).slice(-3);
@@ -315,8 +328,33 @@
   bajiImg.crossOrigin = "anonymous";
   bajiImg.src = BAJI_IMG;
 
-  function download() {
-    drawImage().toBlob((blob) => {
+  // Key visuals for the share image, loaded with CORS (geight.io sends Access-Control-Allow-Origin).
+  // A game whose image fails or takes too long keeps its coloured tile.
+  const kvCache = new Map();
+  function loadCors(url) {
+    if (!kvCache.has(url)) {
+      kvCache.set(url, new Promise((done) => {
+        const im = new Image();
+        im.crossOrigin = "anonymous";
+        const t = setTimeout(() => done(null), 15000);
+        im.onload = () => { clearTimeout(t); done(im); };
+        im.onerror = () => { clearTimeout(t); kvCache.delete(url); done(null); };
+        im.src = url;
+      }));
+    }
+    return kvCache.get(url);
+  }
+
+  async function download() {
+    say("產生圖片中…");
+    const kv = {};
+    await Promise.all(mine.map(async (id) => {
+      const g = byId(id);
+      if (g && g.img) { const im = await loadCors(g.img); if (im) kv[id] = im; }
+    }));
+    let canvas = drawImage(kv);
+    try { canvas.toDataURL(); } catch { canvas = drawImage(); } // a tainted canvas can't be exported
+    canvas.toBlob((blob) => {
       if (!blob) return say("無法產生圖片。");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
