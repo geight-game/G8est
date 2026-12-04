@@ -2,15 +2,22 @@
   const $ = (s, el = document) => el.querySelector(s);
   const LS_MINE = "g8est.mine";
   const LS_CUSTOM = "g8est.custom";
-  const MAX = 9;
+  const LS_R18 = "g8est.r18";
+  const MAX = 8;
+  const CENTER = 4; // grid cell (0-8) that holds 霸姬 instead of a pick
+  // 霸姬 artwork, linked by URL for now (Drive: [26_4-09] 2026 霸姬 / Ｑ版霸姬2026.png).
+  // Swap in the geight.io media URL once it is uploaded there.
+  const BAJI_IMG = "https://lh3.googleusercontent.com/d/16AAny1jQiYHUDkzDfgpNC6yu_gx7bpe9=s800";
+  const cellOf = (i) => (i < CENTER ? i : i + 1); // pick index -> grid cell
 
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } };
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   let custom = load(LS_CUSTOM, []);   // games users added that aren't in the catalog
-  let mine = load(LS_MINE, []);       // ordered array of game ids, max 9
+  let mine = load(LS_MINE, []);       // ordered array of game ids, max 8
   let shared = null;                  // list parsed from a share link, not yet adopted
+  let showRated = load(LS_R18, false); // 18+ (HH booth) games are hidden unless turned on
 
   const all = () => [...GAMES, ...custom];
   const byId = (id) => all().find((g) => g.id === id);
@@ -22,7 +29,15 @@
     const h = hue(g.id);
     return `linear-gradient(135deg, hsl(${h} 60% 42%), hsl(${(h + 50) % 360} 65% 28%))`;
   };
-  const initials = (t) => t.replace(/^the\s+/i, "").split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase();
+  const initials = (t) => {
+    t = t.replace(/^the\s+/i, "").replace(/[《》「」『』"“”]/g, "").trim();
+    if (/^[\u3040-\u30ff\u3400-\u9fff]/.test(t)) return [...t].slice(0, 2).join(""); // CJK: first two characters
+    return t.split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase();
+  };
+  // Secondary line: English title (if different), developer, zone, booth
+  const sub = (g) => [g.en, g.dev, g.genre, g.year].filter(Boolean).map(esc).join(" · ");
+  const visible = (g) => showRated || !g.rated || mine.includes(g.id);
+  const matches = (g, ql) => [g.title, g.en, g.dev, g.year].some((v) => v && String(v).toLowerCase().includes(ql));
 
   // ---------- scoring ----------
   function leaderboard() {
@@ -32,7 +47,7 @@
       const r = map.get(id);
       if (r) { r.points += MAX - i; r.lists += 1; r.inMine = true; }
     });
-    rows.sort((a, b) => b.points - a.points || a.g.title.localeCompare(b.g.title));
+    rows.sort((a, b) => b.points - a.points || String(a.g.year).localeCompare(String(b.g.year)));
     rows.forEach((r, i) => (r.rank = i + 1));
     return rows;
   }
@@ -42,8 +57,8 @@
     const q = $("#rank-search").value.trim().toLowerCase();
     const genre = $("#rank-genre").value;
     const rows = leaderboard();
-    const top = rows[0] ? rows[0].points : 1;
-    const shown = rows.filter((r) => (!genre || r.g.genre === genre) && (!q || r.g.title.toLowerCase().includes(q)));
+    const top = Math.max(1, rows[0] ? rows[0].points : 1);
+    const shown = rows.filter((r) => visible(r.g) && (!genre || r.g.genre === genre) && (!q || matches(r.g, q)));
     $("#board").innerHTML = shown.length
       ? shown.map((r) => `
         <li class="row${r.inMine ? " mine" : ""}">
@@ -51,25 +66,30 @@
           <div class="cover" style="background:${gradient(r.g)}">${esc(initials(r.g.title))}</div>
           <div class="meta">
             <b title="${esc(r.g.title)}">${esc(r.g.title)}</b>
-            <small>${esc(r.g.genre)}${r.g.year ? " · " + esc(r.g.year) : ""}${r.inMine ? " · in your list" : ""}</small>
-            <div class="bar"><i style="width:${Math.max(2, (r.points / top) * 100)}%"></i></div>
+            <small>${sub(r.g)}${r.inMine ? " · in your list" : ""}</small>
+            <div class="bar"><i style="width:${r.points ? Math.max(2, (r.points / top) * 100) : 0}%"></i></div>
           </div>
-          <div class="score"><b>${r.points}</b><small>${r.lists} lists</small></div>
+          <div class="score"><b>${r.points}</b><small>${r.lists} ${r.lists === 1 ? "list" : "lists"}</small></div>
         </li>`).join("")
       : `<li class="empty">No games match.</li>`;
   }
 
   function fillGenres() {
-    const genres = [...new Set(GAMES.map((g) => g.genre))].sort();
+    const genres = [...new Set(GAMES.map((g) => g.genre))]; // catalog order: Creators' Zone, Enterprise, Rated
     $("#rank-genre").insertAdjacentHTML("beforeend", genres.map((g) => `<option>${esc(g)}</option>`).join(""));
   }
 
   // ---------- editor ----------
   function renderGrid() {
-    $("#grid").innerHTML = Array.from({ length: MAX }, (_, i) => {
+    const cells = Array.from({ length: MAX }, (_, i) => {
       const g = byId(mine[i]);
-      if (!g) return `<div class="slot" aria-label="Empty slot ${i + 1}">+</div>`;
-      return `<div class="slot filled" style="background:${gradient(g)}">
+      if (!g) {
+        // Any empty box opens the picker; the game lands in the next free slot (highlighted)
+        const next = i === mine.length;
+        return `<button class="slot empty${next ? " next" : ""}" data-slot="${i}" type="button"
+          aria-label="Add a game to slot ${mine.length + 1}"><span class="n">${i + 1}</span><span class="plus">+</span></button>`;
+      }
+      return `<div class="slot filled" data-slot="${i}" role="button" tabindex="0" aria-label="Slot ${i + 1}: ${esc(g.title)}. Change game" style="background:${gradient(g)}">
         <span class="n">${i + 1}</span>
         <div class="ctl">
           <button data-act="left" data-i="${i}" title="Move earlier" ${i === 0 ? "disabled" : ""}>◀</button>
@@ -78,29 +98,39 @@
         </div>
         <span class="t">${esc(g.title)}</span>
       </div>`;
-    }).join("");
+    });
+    cells.splice(CENTER, 0, `<figure class="slot baji" aria-label="霸姬">
+      <img src="${BAJI_IMG}" alt="霸姬" referrerpolicy="no-referrer" onerror="this.remove()" />
+      <figcaption>霸姬</figcaption></figure>`);
+    $("#grid").innerHTML = cells.join("");
     $("#download").disabled = mine.length === 0;
     $("#copy-link").disabled = mine.length === 0;
     $("#clear").disabled = mine.length === 0;
   }
 
+  // ---------- picker popup ----------
+  let target = -1; // slot index the picker fills; equal to mine.length means "append"
+
   function renderResults() {
     const q = $("#game-search").value.trim();
     const ul = $("#results");
-    if (!q) { ul.innerHTML = ""; return; }
     const ql = q.toLowerCase();
-    const full = mine.length >= MAX;
-    const matches = all().filter((g) => g.title.toLowerCase().includes(ql)).slice(0, 8);
-    let html = matches.map((g) => {
+    const current = mine[target];
+    const pool = all().filter(visible);
+    // Empty query: browse the whole catalog in booth order
+    const found = (q ? pool.filter((g) => matches(g, ql)) : pool).slice(0, q ? 50 : 300);
+    let html = found.map((g) => {
+      const isCur = g.id === current;
       const has = mine.includes(g.id);
-      const off = has || full;
-      return `<li class="${off ? "disabled" : ""}" data-id="${esc(g.id)}">
+      return `<li class="${has ? "disabled" : ""}" data-id="${esc(g.id)}">
         <div class="cover" style="background:${gradient(g)}">${esc(initials(g.title))}</div>
-        <div class="meta"><b>${esc(g.title)}</b><small>${esc(g.genre)}${g.year ? " · " + esc(g.year) : ""}</small></div>
-        <span class="add">${has ? "Added" : full ? "Full" : "+ Add"}</span></li>`;
+        <div class="meta"><b>${esc(g.title)}</b><small>${sub(g)}</small></div>
+        <span class="add">${isCur ? "Current" : has ? "In list" : current ? "Swap in" : "+ Add"}</span></li>`;
     }).join("");
-    const exact = all().some((g) => g.title.toLowerCase() === ql);
-    if (!exact && !full) {
+    if (q && !found.length) html = `<li class="disabled none">No games match “${esc(q)}”.</li>`;
+    const exact = all().some((g) => g.title.toLowerCase() === ql || (g.en && g.en.toLowerCase() === ql));
+    const boothQuery = /^[a-z]{2}-?\d+$/i.test(q); // a booth number, not a game name
+    if (q && !exact && !boothQuery) {
       html += `<li data-new="${esc(q)}"><div class="cover" style="background:#2b3042">+</div>
         <div class="meta"><b>Add “${esc(q)}” as a new game</b><small>Not in the catalog yet</small></div>
         <span class="add">+ Add</span></li>`;
@@ -117,9 +147,29 @@
   }
 
   function addGame(id) {
-    if (mine.length >= MAX || mine.includes(id) || !byId(id)) return;
-    mine.push(id);
+    if (mine.includes(id) || !byId(id)) return;
+    if (target >= 0 && target < mine.length) mine[target] = id; // replace the game in that box
+    else if (mine.length < MAX) mine.push(id);
+    else return;
     persist();
+  }
+
+  function openPicker(i) {
+    target = Math.min(i, mine.length);
+    const g = byId(mine[target]);
+    $("#picker-title").textContent = g ? `Slot ${target + 1}: replace ${g.title}` : `Slot ${target + 1}: pick a game`;
+    $("#game-search").value = "";
+    renderResults();
+    const d = $("#picker");
+    if (d.showModal) d.showModal(); else d.setAttribute("open", "");
+    $("#results").scrollTop = 0;
+    $("#game-search").focus();
+  }
+
+  function closePicker() {
+    const d = $("#picker");
+    if (d.close) d.close(); else d.removeAttribute("open");
+    target = -1;
   }
 
   function addCustom(title) {
@@ -203,9 +253,22 @@
     x.fillStyle = "#ffb020"; x.font = "700 22px system-ui, sans-serif"; x.textBaseline = "alphabetic";
     x.fillText("YOUR GAMES. YOUR STORY.", PAD, 56);
     x.fillStyle = "#eceef4"; x.font = "800 40px system-ui, sans-serif";
-    x.fillText("My Top 9 Games", PAD, 100);
+    x.fillText("My Top 8 Games", PAD, 100);
+    {
+      const col = CENTER % 3, row = Math.floor(CENTER / 3);
+      const px = PAD + col * (S + GAP), py = HEAD + row * (S + GAP);
+      x.fillStyle = "#2a2208"; x.fillRect(px, py, S, S);
+      if (bajiImg.complete && bajiImg.naturalWidth) {
+        const r = Math.min(S / bajiImg.naturalWidth, S / bajiImg.naturalHeight);
+        const w = bajiImg.naturalWidth * r, h = bajiImg.naturalHeight * r;
+        x.drawImage(bajiImg, px + (S - w) / 2, py + (S - h) / 2, w, h);
+      } else {
+        x.fillStyle = "#ffb020"; x.font = "800 64px system-ui, sans-serif"; x.textAlign = "center";
+        x.fillText("霸姬", px + S / 2, py + S / 2 + 22); x.textAlign = "start";
+      }
+    }
     for (let i = 0; i < MAX; i++) {
-      const col = i % 3, row = Math.floor(i / 3);
+      const cell = cellOf(i), col = cell % 3, row = Math.floor(cell / 3);
       const px = PAD + col * (S + GAP), py = HEAD + row * (S + GAP);
       const g = byId(mine[i]);
       if (!g) {
@@ -239,12 +302,18 @@
     return lines;
   }
 
+  // CORS copy of 霸姬 for the canvas. If the host refuses CORS it simply doesn't load,
+  // and the image shows the name instead (a non-CORS image would block the export).
+  const bajiImg = new Image();
+  bajiImg.crossOrigin = "anonymous";
+  bajiImg.src = BAJI_IMG;
+
   function download() {
     drawImage().toBlob((blob) => {
       if (!blob) return say("Couldn't create the image.");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = "my-top-9-games.png";
+      a.download = "my-top-8-games.png";
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     }, "image/png");
@@ -270,6 +339,16 @@
     document.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.goto)));
     $("#rank-search").addEventListener("input", renderBoard);
     $("#rank-genre").addEventListener("change", renderBoard);
+    document.querySelectorAll(".r18").forEach((c) => {
+      c.checked = showRated;
+      c.addEventListener("change", () => {
+        showRated = c.checked;
+        document.querySelectorAll(".r18").forEach((o) => (o.checked = showRated));
+        store(LS_R18, showRated);
+        renderBoard();
+        renderResults();
+      });
+    });
     $("#game-search").addEventListener("input", renderResults);
     $("#game-search").addEventListener("keydown", (e) => {
       if (e.key !== "Enter") return;
@@ -281,14 +360,27 @@
       const li = e.target.closest("li");
       if (!li || li.classList.contains("disabled")) return;
       if (li.dataset.new !== undefined) addCustom(li.dataset.new); else addGame(li.dataset.id);
-      $("#game-search").value = "";
-      renderResults();
-      $("#game-search").focus();
+      closePicker();
+    });
+    $("#picker-close").addEventListener("click", closePicker);
+    $("#picker").addEventListener("close", () => (target = -1));
+    // Click on the dimmed backdrop closes the popup
+    $("#picker").addEventListener("click", (e) => { if (e.target === e.currentTarget) closePicker(); });
+
+    $("#grid").addEventListener("keydown", (e) => {
+      if ((e.key === "Enter" || e.key === " ") && e.target.matches(".slot.filled")) {
+        e.preventDefault();
+        openPicker(+e.target.dataset.slot);
+      }
     });
 
     $("#grid").addEventListener("click", (e) => {
       const b = e.target.closest("button[data-act]");
-      if (!b) return;
+      if (!b) {
+        const slot = e.target.closest("[data-slot]");
+        if (slot && !slot.disabled) openPicker(+slot.dataset.slot);
+        return;
+      }
       const i = +b.dataset.i;
       if (b.dataset.act === "remove") mine.splice(i, 1);
       else {

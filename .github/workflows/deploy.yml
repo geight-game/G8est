@@ -4,13 +4,13 @@ on:
   push:
     branches: [main]
     paths:
-      - "public/**"
+      - "G8est-prototype/g8est/**"
       - ".github/workflows/deploy.yml"
   workflow_dispatch:
 
 # 同一時間只跑一個部署；新的會排隊，不會兩個同時寫入網站
 concurrency:
-  group: deploy-map
+  group: deploy-g8est
   cancel-in-progress: false
 
 jobs:
@@ -18,7 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      SITE_URL: ${{ vars.SITE_URL || 'https://yuchungm1.sg-host.com' }}
+      SITE_URL: ${{ vars.SITE_URL || 'https://g8est.geight.io' }}
+      SRC: G8est-prototype/g8est   # folder whose contents become the site root
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -38,6 +39,13 @@ jobs:
             echo "::error::缺少 Secrets:$missing（到 Settings → Secrets and variables → Actions 新增）"
             exit 1
           fi
+          # rsync 用了 --delete：路徑填錯會把別的網站（例如 geight.io 主站）的檔案刪掉。
+          # 只允許部署到 g8est 子網域的資料夾，例如 www/g8est.geight.io/public_html
+          case "$SG_PATH" in
+            *g8est.geight.io/public_html|*g8est.geight.io/public_html/) ;;
+            *) echo "::error::SG_PATH 必須是 g8est 子網域的資料夾（例如 www/g8est.geight.io/public_html），不是網址"; exit 1 ;;
+          esac
+          [ -f "$SRC/index.html" ] || { echo "::error::$SRC/index.html 不存在"; exit 1; }
 
       # 啟動 ssh-agent 並載入私鑰。
       # SiteGround 產生的金鑰都有密碼，要設 SG_SSH_PASSPHRASE；
@@ -75,15 +83,16 @@ jobs:
 
       # --delay-updates：檔案先全部傳到暫存檔，最後一次換上，訪客不會看到半套新版
       # --delete：網站上多出來的舊檔會被刪掉（.htaccess 與 .well-known 例外，免得把 SSL 驗證或快取設定洗掉）
-      - name: Upload public/ with rsync
+      - name: Upload site with rsync
         timeout-minutes: 8
         run: |
           rsync -az --delete --delay-updates \
             --exclude '.DS_Store' \
+            --exclude 'README.md' \
             --exclude '.htaccess' \
             --exclude '.well-known/' \
             -e "ssh -p 18765 -o BatchMode=yes -o ConnectTimeout=20" \
-            public/ "${{ secrets.SG_USER }}@${{ secrets.SG_HOST }}:${{ secrets.SG_PATH }}/"
+            "$SRC/" "${{ secrets.SG_USER }}@${{ secrets.SG_HOST }}:${{ secrets.SG_PATH }}/"
 
       - name: Smoke test
         run: |
