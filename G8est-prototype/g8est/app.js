@@ -1,0 +1,324 @@
+(() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const LS_MINE = "g8est.mine";
+  const LS_CUSTOM = "g8est.custom";
+  const MAX = 9;
+
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+  const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } };
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  let custom = load(LS_CUSTOM, []);   // games users added that aren't in the catalog
+  let mine = load(LS_MINE, []);       // ordered array of game ids, max 9
+  let shared = null;                  // list parsed from a share link, not yet adopted
+
+  const all = () => [...GAMES, ...custom];
+  const byId = (id) => all().find((g) => g.id === id);
+  mine = mine.filter((id) => byId(id)).slice(0, MAX);
+
+  // ---------- visuals ----------
+  const hue = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+  const gradient = (g) => {
+    const h = hue(g.id);
+    return `linear-gradient(135deg, hsl(${h} 60% 42%), hsl(${(h + 50) % 360} 65% 28%))`;
+  };
+  const initials = (t) => t.replace(/^the\s+/i, "").split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase();
+
+  // ---------- scoring ----------
+  function leaderboard() {
+    const rows = all().map((g) => ({ g, points: g.seed, lists: Math.round(g.seed / 4.5), inMine: false }));
+    const map = new Map(rows.map((r) => [r.g.id, r]));
+    mine.forEach((id, i) => {
+      const r = map.get(id);
+      if (r) { r.points += MAX - i; r.lists += 1; r.inMine = true; }
+    });
+    rows.sort((a, b) => b.points - a.points || a.g.title.localeCompare(b.g.title));
+    rows.forEach((r, i) => (r.rank = i + 1));
+    return rows;
+  }
+
+  // ---------- rankings view ----------
+  function renderBoard() {
+    const q = $("#rank-search").value.trim().toLowerCase();
+    const genre = $("#rank-genre").value;
+    const rows = leaderboard();
+    const top = rows[0] ? rows[0].points : 1;
+    const shown = rows.filter((r) => (!genre || r.g.genre === genre) && (!q || r.g.title.toLowerCase().includes(q)));
+    $("#board").innerHTML = shown.length
+      ? shown.map((r) => `
+        <li class="row${r.inMine ? " mine" : ""}">
+          <div class="rk">${r.rank}</div>
+          <div class="cover" style="background:${gradient(r.g)}">${esc(initials(r.g.title))}</div>
+          <div class="meta">
+            <b title="${esc(r.g.title)}">${esc(r.g.title)}</b>
+            <small>${esc(r.g.genre)}${r.g.year ? " · " + esc(r.g.year) : ""}${r.inMine ? " · in your list" : ""}</small>
+            <div class="bar"><i style="width:${Math.max(2, (r.points / top) * 100)}%"></i></div>
+          </div>
+          <div class="score"><b>${r.points}</b><small>${r.lists} lists</small></div>
+        </li>`).join("")
+      : `<li class="empty">No games match.</li>`;
+  }
+
+  function fillGenres() {
+    const genres = [...new Set(GAMES.map((g) => g.genre))].sort();
+    $("#rank-genre").insertAdjacentHTML("beforeend", genres.map((g) => `<option>${esc(g)}</option>`).join(""));
+  }
+
+  // ---------- editor ----------
+  function renderGrid() {
+    $("#grid").innerHTML = Array.from({ length: MAX }, (_, i) => {
+      const g = byId(mine[i]);
+      if (!g) return `<div class="slot" aria-label="Empty slot ${i + 1}">+</div>`;
+      return `<div class="slot filled" style="background:${gradient(g)}">
+        <span class="n">${i + 1}</span>
+        <div class="ctl">
+          <button data-act="left" data-i="${i}" title="Move earlier" ${i === 0 ? "disabled" : ""}>◀</button>
+          <button data-act="right" data-i="${i}" title="Move later" ${i === mine.length - 1 ? "disabled" : ""}>▶</button>
+          <button data-act="remove" data-i="${i}" title="Remove">✕</button>
+        </div>
+        <span class="t">${esc(g.title)}</span>
+      </div>`;
+    }).join("");
+    $("#download").disabled = mine.length === 0;
+    $("#copy-link").disabled = mine.length === 0;
+    $("#clear").disabled = mine.length === 0;
+  }
+
+  function renderResults() {
+    const q = $("#game-search").value.trim();
+    const ul = $("#results");
+    if (!q) { ul.innerHTML = ""; return; }
+    const ql = q.toLowerCase();
+    const full = mine.length >= MAX;
+    const matches = all().filter((g) => g.title.toLowerCase().includes(ql)).slice(0, 8);
+    let html = matches.map((g) => {
+      const has = mine.includes(g.id);
+      const off = has || full;
+      return `<li class="${off ? "disabled" : ""}" data-id="${esc(g.id)}">
+        <div class="cover" style="background:${gradient(g)}">${esc(initials(g.title))}</div>
+        <div class="meta"><b>${esc(g.title)}</b><small>${esc(g.genre)}${g.year ? " · " + esc(g.year) : ""}</small></div>
+        <span class="add">${has ? "Added" : full ? "Full" : "+ Add"}</span></li>`;
+    }).join("");
+    const exact = all().some((g) => g.title.toLowerCase() === ql);
+    if (!exact && !full) {
+      html += `<li data-new="${esc(q)}"><div class="cover" style="background:#2b3042">+</div>
+        <div class="meta"><b>Add “${esc(q)}” as a new game</b><small>Not in the catalog yet</small></div>
+        <span class="add">+ Add</span></li>`;
+    }
+    ul.innerHTML = html;
+  }
+
+  function persist() {
+    store(LS_MINE, mine);
+    store(LS_CUSTOM, custom);
+    renderGrid();
+    renderResults();
+    renderBoard();
+  }
+
+  function addGame(id) {
+    if (mine.length >= MAX || mine.includes(id) || !byId(id)) return;
+    mine.push(id);
+    persist();
+  }
+
+  function addCustom(title) {
+    title = title.trim().slice(0, 80);
+    if (!title) return;
+    let id = slug(title) || "game";
+    const existing = byId(id);
+    if (existing && existing.title.toLowerCase() === title.toLowerCase()) return addGame(id);
+    if (existing) id += "-" + (custom.length + 1);
+    custom.push({ id, title, year: "", genre: "Custom", seed: 0 });
+    addGame(id);
+  }
+
+  // ---------- share link ----------
+  const encodeList = (ids) => ids.map((id) => {
+    const g = byId(id);
+    return g && g.genre === "Custom" ? "~" + encodeURIComponent(g.title) : id;
+  }).join(",");
+
+  function decodeList(str) {
+    const out = [];
+    for (const part of str.split(",").filter(Boolean).slice(0, MAX)) {
+      if (part.startsWith("~")) {
+        let title; try { title = decodeURIComponent(part.slice(1)).slice(0, 80); } catch { continue; }
+        out.push({ custom: title });
+      } else if (GAMES.some((g) => g.id === part)) out.push({ id: part });
+    }
+    return out;
+  }
+
+  function shareUrl() {
+    return location.origin + location.pathname + "#l=" + encodeList(mine);
+  }
+
+  function checkHash() {
+    const m = location.hash.match(/^#l=(.*)$/);
+    if (!m) return;
+    const list = decodeList(m[1]);
+    if (!list.length) return;
+    shared = list;
+    $("#shared-banner").hidden = false;
+    // Preview the shared list in the grid without touching the saved one
+    const saved = mine;
+    mine = list.map((x) => x.id || slug(x.custom));
+    const tmpCustom = custom;
+    custom = [...custom, ...list.filter((x) => x.custom).map((x) => ({ id: slug(x.custom), title: x.custom, year: "", genre: "Custom", seed: 0 }))];
+    showTab("editor");
+    renderGrid();
+    $("#grid").style.pointerEvents = "none"; // preview only until adopted or dismissed
+    // restore after preview render; adoption re-applies
+    mine = saved; custom = tmpCustom;
+  }
+
+  function adoptShared() {
+    if (!shared) return;
+    mine = [];
+    for (const x of shared) {
+      if (x.custom) {
+        const id = slug(x.custom) || "game";
+        if (!byId(id)) custom.push({ id, title: x.custom, year: "", genre: "Custom", seed: 0 });
+        mine.push(id);
+      } else mine.push(x.id);
+    }
+    shared = null;
+    $("#shared-banner").hidden = true;
+    $("#grid").style.pointerEvents = "";
+    history.replaceState(null, "", location.pathname);
+    persist();
+    say("List saved as yours.");
+  }
+
+  // ---------- image export ----------
+  function drawImage() {
+    const S = 400, GAP = 12, PAD = 36, HEAD = 120;
+    const W = PAD * 2 + S * 3 + GAP * 2;
+    const H = HEAD + S * 3 + GAP * 2 + PAD + 24;
+    const c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    const x = c.getContext("2d");
+    x.fillStyle = "#0e1016"; x.fillRect(0, 0, W, H);
+    x.fillStyle = "#ffb020"; x.font = "700 22px system-ui, sans-serif"; x.textBaseline = "alphabetic";
+    x.fillText("YOUR GAMES. YOUR STORY.", PAD, 56);
+    x.fillStyle = "#eceef4"; x.font = "800 40px system-ui, sans-serif";
+    x.fillText("My Top 9 Games", PAD, 100);
+    for (let i = 0; i < MAX; i++) {
+      const col = i % 3, row = Math.floor(i / 3);
+      const px = PAD + col * (S + GAP), py = HEAD + row * (S + GAP);
+      const g = byId(mine[i]);
+      if (!g) {
+        x.strokeStyle = "#262b38"; x.lineWidth = 3; x.setLineDash([10, 8]);
+        x.strokeRect(px + 1.5, py + 1.5, S - 3, S - 3); x.setLineDash([]);
+        continue;
+      }
+      const h = hue(g.id);
+      const grad = x.createLinearGradient(px, py, px + S, py + S);
+      grad.addColorStop(0, `hsl(${h} 60% 42%)`); grad.addColorStop(1, `hsl(${(h + 50) % 360} 65% 28%)`);
+      x.fillStyle = grad; x.fillRect(px, py, S, S);
+      x.fillStyle = "rgba(255,255,255,.85)"; x.font = "800 40px system-ui, sans-serif";
+      x.fillText(String(i + 1), px + 18, py + 52);
+      x.fillStyle = "#fff"; x.font = "700 30px system-ui, sans-serif";
+      const lines = wrap(x, g.title, S - 36).slice(-3);
+      lines.forEach((ln, k) => x.fillText(ln, px + 18, py + S - 22 - (lines.length - 1 - k) * 36));
+    }
+    x.fillStyle = "#8a91a6"; x.font = "500 20px system-ui, sans-serif";
+    x.fillText("G8est", PAD, H - 20);
+    return c;
+  }
+
+  function wrap(ctx, text, maxW) {
+    const words = text.split(/\s+/), lines = [];
+    let cur = "";
+    for (const w of words) {
+      const t = cur ? cur + " " + w : w;
+      if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t;
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  }
+
+  function download() {
+    drawImage().toBlob((blob) => {
+      if (!blob) return say("Couldn't create the image.");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "my-top-9-games.png";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }, "image/png");
+  }
+
+  // ---------- misc UI ----------
+  let statusTimer;
+  function say(msg) {
+    const el = $("#status");
+    el.textContent = msg;
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => (el.textContent = ""), 3000);
+  }
+
+  function showTab(name) {
+    document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("is-active", b.dataset.tab === name));
+    document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("is-active", p.id === name));
+    window.scrollTo({ top: 0 });
+  }
+
+  function bind() {
+    document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
+    document.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.goto)));
+    $("#rank-search").addEventListener("input", renderBoard);
+    $("#rank-genre").addEventListener("change", renderBoard);
+    $("#game-search").addEventListener("input", renderResults);
+    $("#game-search").addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      const first = $("#results li:not(.disabled)");
+      if (first) first.click();
+    });
+
+    $("#results").addEventListener("click", (e) => {
+      const li = e.target.closest("li");
+      if (!li || li.classList.contains("disabled")) return;
+      if (li.dataset.new !== undefined) addCustom(li.dataset.new); else addGame(li.dataset.id);
+      $("#game-search").value = "";
+      renderResults();
+      $("#game-search").focus();
+    });
+
+    $("#grid").addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-act]");
+      if (!b) return;
+      const i = +b.dataset.i;
+      if (b.dataset.act === "remove") mine.splice(i, 1);
+      else {
+        const j = b.dataset.act === "left" ? i - 1 : i + 1;
+        if (j < 0 || j >= mine.length) return;
+        [mine[i], mine[j]] = [mine[j], mine[i]];
+      }
+      persist();
+    });
+
+    $("#download").addEventListener("click", download);
+    $("#clear").addEventListener("click", () => { mine = []; persist(); });
+    $("#copy-link").addEventListener("click", async () => {
+      const url = shareUrl();
+      try { await navigator.clipboard.writeText(url); say("Link copied."); }
+      catch { window.prompt("Copy this link:", url); }
+    });
+    $("#use-shared").addEventListener("click", adoptShared);
+    $("#dismiss-shared").addEventListener("click", () => {
+      shared = null;
+      $("#shared-banner").hidden = true;
+      $("#grid").style.pointerEvents = "";
+      history.replaceState(null, "", location.pathname);
+      renderGrid();
+    });
+  }
+
+  fillGenres();
+  bind();
+  renderGrid();
+  renderBoard();
+  checkHash();
+})();

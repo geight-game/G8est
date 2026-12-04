@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>G8est — Rank your games</title>
+  <meta name="description" content="Pick the nine games that shaped you. Together, everyone's lists make the ranking." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="top">
+    <a class="logo" href="./">G<span>8</span>est</a>
+    <nav>
+      <button class="tab is-active" data-tab="rankings">Rankings</button>
+      <button class="tab" data-tab="editor">My Top 9</button>
+    </nav>
+  </header>
+
+  <main>
+    <div id="shared-banner" class="banner" hidden>
+      <span>You're viewing a shared list.</span>
+      <button id="use-shared" class="btn small">Make it my list</button>
+      <button id="dismiss-shared" class="btn small ghost">Dismiss</button>
+    </div>
+
+    <!-- RANKINGS -->
+    <section id="rankings" class="panel is-active">
+      <div class="hero">
+        <p class="eyebrow">Your games. Your ranking.</p>
+        <h1>The games people rank highest</h1>
+        <p class="sub">Everyone picks nine. First place earns 9 points, ninth earns 1. Add your list and watch the board move.</p>
+        <button class="btn" data-goto="editor">Choose my 9 games →</button>
+      </div>
+
+      <div class="filters">
+        <input id="rank-search" type="search" placeholder="Search the ranking…" />
+        <select id="rank-genre"><option value="">All genres</option></select>
+      </div>
+      <ol id="board" class="board"></ol>
+      <p class="note">Prototype: scores combine placeholder seed data with your own list, stored only in this browser.</p>
+    </section>
+
+    <!-- EDITOR -->
+    <section id="editor" class="panel">
+      <div class="editor-head">
+        <h2>My Top 9</h2>
+        <p class="sub">Search and add games. The order matters: slot 1 is your favourite.</p>
+      </div>
+
+      <div id="grid" class="grid"></div>
+
+      <div class="actions">
+        <button id="download" class="btn">Download image</button>
+        <button id="copy-link" class="btn ghost">Copy share link</button>
+        <button id="clear" class="btn ghost danger">Clear</button>
+        <span id="status" class="status" role="status"></span>
+      </div>
+
+      <div class="search-box">
+        <input id="game-search" type="search" placeholder="Search for a game to add…" autocomplete="off" />
+        <ul id="results" class="results"></ul>
+      </div>
+    </section>
+  </main>
+
+  <footer>G8est prototype · sample data only</footer>
+
+  <script src="data/games.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

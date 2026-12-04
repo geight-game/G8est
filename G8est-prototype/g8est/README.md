@@ -1,0 +1,45 @@
+# G8est
+
+A ranking site where people pick their nine favourite games and the combined lists produce the leaderboard.
+
+Inspired by [my9games.net](https://my9games.net/en) (shareable 3x3 picks) and [stash.games](https://stash.games/) (big game database).
+
+## How it works
+
+- **Rankings**: every list awards 9 points to slot 1 down to 1 point for slot 9. Games are ordered by total points.
+- **My Top 9**: search the catalog, add games, reorder with the arrows. Games not in the catalog can be added on the spot.
+- **Share**: download a 3x3 PNG, or copy a link that carries your list in the URL hash (no server needed).
+
+## Prototype limits
+
+- Static site, no backend. Your list lives in `localStorage`, so it only affects the leaderboard in your own browser.
+- `data/games.js` holds ~65 sample games with placeholder seed scores.
+- No cover art yet. Tiles are generated gradients.
+
+## Run it
+
+No build step. Open `index.html`, or serve the folder:
+
+```sh
+python3 -m http.server 8000
+```
+
+## Deploy
+
+`.github/workflows/pages.yml` publishes the repo root to GitHub Pages on every push to `main`. Enable it once under Settings → Pages → Source: GitHub Actions.
+
+## Next steps
+
+1. Backend (Supabase, Cloudflare D1 or similar) so submissions from everyone feed one real leaderboard.
+2. Real game data and covers from IGDB (needs a Twitch developer key, so it should go through a small server or edge function).
+3. Accounts or at least one-list-per-device protection against vote stuffing.
+4. Period filters (all time, this year) and per-genre leaderboards.
+
+## Files
+
+| File | Purpose |
+| --- | --- |
+| `index.html` | Page structure |
+| `styles.css` | Styling |
+| `app.js` | Rankings, editor, sharing, image export |
+| `data/games.js` | Sample catalog and seed scores |
