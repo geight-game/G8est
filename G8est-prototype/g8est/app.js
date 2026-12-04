@@ -3,14 +3,19 @@
   const LS_MINE = "g8est.mine";
   const LS_CUSTOM = "g8est.custom";
   const LS_R18 = "g8est.r18";
-  const MAX = 9;
+  const MAX = 8;
+  const CENTER = 4; // grid cell (0-8) that holds 霸姬 instead of a pick
+  // 霸姬 artwork, linked by URL for now (Drive: [26_4-09] 2026 霸姬 / Ｑ版霸姬2026.png).
+  // Swap in the geight.io media URL once it is uploaded there.
+  const BAJI_IMG = "https://lh3.googleusercontent.com/d/16AAny1jQiYHUDkzDfgpNC6yu_gx7bpe9=s800";
+  const cellOf = (i) => (i < CENTER ? i : i + 1); // pick index -> grid cell
 
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } };
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   let custom = load(LS_CUSTOM, []);   // games users added that aren't in the catalog
-  let mine = load(LS_MINE, []);       // ordered array of game ids, max 9
+  let mine = load(LS_MINE, []);       // ordered array of game ids, max 8
   let shared = null;                  // list parsed from a share link, not yet adopted
   let showRated = load(LS_R18, false); // 18+ (HH booth) games are hidden unless turned on
 
@@ -76,7 +81,7 @@
 
   // ---------- editor ----------
   function renderGrid() {
-    $("#grid").innerHTML = Array.from({ length: MAX }, (_, i) => {
+    const cells = Array.from({ length: MAX }, (_, i) => {
       const g = byId(mine[i]);
       if (!g) {
         // Any empty box opens the picker; the game lands in the next free slot (highlighted)
@@ -93,7 +98,11 @@
         </div>
         <span class="t">${esc(g.title)}</span>
       </div>`;
-    }).join("");
+    });
+    cells.splice(CENTER, 0, `<figure class="slot baji" aria-label="霸姬">
+      <img src="${BAJI_IMG}" alt="霸姬" referrerpolicy="no-referrer" onerror="this.remove()" />
+      <figcaption>霸姬</figcaption></figure>`);
+    $("#grid").innerHTML = cells.join("");
     $("#download").disabled = mine.length === 0;
     $("#copy-link").disabled = mine.length === 0;
     $("#clear").disabled = mine.length === 0;
@@ -244,9 +253,22 @@
     x.fillStyle = "#ffb020"; x.font = "700 22px system-ui, sans-serif"; x.textBaseline = "alphabetic";
     x.fillText("YOUR GAMES. YOUR STORY.", PAD, 56);
     x.fillStyle = "#eceef4"; x.font = "800 40px system-ui, sans-serif";
-    x.fillText("My Top 9 Games", PAD, 100);
+    x.fillText("My Top 8 Games", PAD, 100);
+    {
+      const col = CENTER % 3, row = Math.floor(CENTER / 3);
+      const px = PAD + col * (S + GAP), py = HEAD + row * (S + GAP);
+      x.fillStyle = "#2a2208"; x.fillRect(px, py, S, S);
+      if (bajiImg.complete && bajiImg.naturalWidth) {
+        const r = Math.min(S / bajiImg.naturalWidth, S / bajiImg.naturalHeight);
+        const w = bajiImg.naturalWidth * r, h = bajiImg.naturalHeight * r;
+        x.drawImage(bajiImg, px + (S - w) / 2, py + (S - h) / 2, w, h);
+      } else {
+        x.fillStyle = "#ffb020"; x.font = "800 64px system-ui, sans-serif"; x.textAlign = "center";
+        x.fillText("霸姬", px + S / 2, py + S / 2 + 22); x.textAlign = "start";
+      }
+    }
     for (let i = 0; i < MAX; i++) {
-      const col = i % 3, row = Math.floor(i / 3);
+      const cell = cellOf(i), col = cell % 3, row = Math.floor(cell / 3);
       const px = PAD + col * (S + GAP), py = HEAD + row * (S + GAP);
       const g = byId(mine[i]);
       if (!g) {
@@ -280,12 +302,18 @@
     return lines;
   }
 
+  // CORS copy of 霸姬 for the canvas. If the host refuses CORS it simply doesn't load,
+  // and the image shows the name instead (a non-CORS image would block the export).
+  const bajiImg = new Image();
+  bajiImg.crossOrigin = "anonymous";
+  bajiImg.src = BAJI_IMG;
+
   function download() {
     drawImage().toBlob((blob) => {
       if (!blob) return say("Couldn't create the image.");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = "my-top-9-games.png";
+      a.download = "my-top-8-games.png";
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     }, "image/png");

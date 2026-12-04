@@ -1,13 +1,13 @@
 # G8est
 
-A ranking site where people pick their nine favourite games and the combined lists produce the leaderboard.
+A ranking site where people pick their eight favourite games (霸姬 fills the centre of the 3x3) and the combined lists produce the leaderboard.
 
 Inspired by [my9games.net](https://my9games.net/en) (shareable 3x3 picks) and [stash.games](https://stash.games/) (big game database).
 
 ## How it works
 
-- **Rankings**: every list awards 9 points to slot 1 down to 1 point for slot 9. Games are ordered by total points.
-- **My Top 9**: search the catalog, add games, reorder with the arrows. Games not in the catalog can be added on the spot.
+- **Rankings**: every list awards 8 points to slot 1 down to 1 point for slot 8. Games are ordered by total points.
+- **My Top 8**: click a box to pick a game from the popup, reorder with the arrows. Games not in the catalog can be added on the spot.
 - **Share**: download a 3x3 PNG, or copy a link that carries your list in the URL hash (no server needed).
 
 ## Prototype limits
