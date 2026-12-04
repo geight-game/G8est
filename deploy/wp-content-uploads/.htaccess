@@ -1,0 +1,8 @@
+# G-EIGHT: let other sites (e.g. the G8est ranking subdomain) read uploaded images
+# with CORS, so they can be drawn into a canvas / share image.
+# Place this file at: public_html/wp-content/uploads/.htaccess
+<IfModule mod_headers.c>
+  <FilesMatch "\.(webp|png|jpe?g|gif|avif|svg)$">
+    Header set Access-Control-Allow-Origin "*"
+  </FilesMatch>
+</IfModule>
