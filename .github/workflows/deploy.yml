@@ -1,0 +1,95 @@
+name: Deploy g8est site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "public/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+# 同一時間只跑一個部署；新的會排隊，不會兩個同時寫入網站
+concurrency:
+  group: deploy-map
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SITE_URL: ${{ vars.SITE_URL || 'https://yuchungm1.sg-host.com' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Check secrets
+        env:
+          SG_HOST: ${{ secrets.SG_HOST }}
+          SG_USER: ${{ secrets.SG_USER }}
+          SG_SSH_KEY: ${{ secrets.SG_SSH_KEY }}
+          SG_PATH: ${{ secrets.SG_PATH }}
+        run: |
+          missing=""
+          for v in SG_HOST SG_USER SG_SSH_KEY SG_PATH; do
+            [ -z "${!v}" ] && missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::缺少 Secrets:$missing（到 Settings → Secrets and variables → Actions 新增）"
+            exit 1
+          fi
+
+      # 啟動 ssh-agent 並載入私鑰。
+      # SiteGround 產生的金鑰都有密碼，要設 SG_SSH_PASSPHRASE；
+      # 不會再等待輸入（之前就是卡在這裡等密碼直到逾時）。
+      - name: Set up SSH key
+        timeout-minutes: 1
+        env:
+          KEY: ${{ secrets.SG_SSH_KEY }}
+          PASSPHRASE: ${{ secrets.SG_SSH_PASSPHRASE }}
+        run: |
+          eval "$(ssh-agent -s)"
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          echo "SSH_AGENT_PID=$SSH_AGENT_PID" >> "$GITHUB_ENV"
+          printf '%s\n' "$KEY" | tr -d '\r' > /tmp/sg_key && chmod 600 /tmp/sg_key
+          trap 'rm -f /tmp/sg_key /tmp/askpass' EXIT
+
+          if ! ssh-keygen -y -P "$PASSPHRASE" -f /tmp/sg_key > /dev/null 2>&1; then
+            if [ -z "$PASSPHRASE" ]; then
+              echo "::error::這把私鑰有密碼，請新增 Secret SG_SSH_PASSPHRASE（在 SiteGround 產生金鑰時設定的密碼）"
+            else
+              echo "::error::無法讀取私鑰：SG_SSH_PASSPHRASE 不正確，或 SG_SSH_KEY 不是完整的私鑰（要含 BEGIN/END 兩行）"
+            fi
+            exit 1
+          fi
+
+          printf '#!/bin/sh\necho "$PASSPHRASE"\n' > /tmp/askpass && chmod 700 /tmp/askpass
+          DISPLAY=:0 SSH_ASKPASS=/tmp/askpass SSH_ASKPASS_REQUIRE=force ssh-add /tmp/sg_key < /dev/null
+
+      # SiteGround 的 SSH 連接埠是 18765，不是 22
+      - name: Trust SiteGround host
+        timeout-minutes: 1
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -T 15 -p 18765 -H "${{ secrets.SG_HOST }}" >> ~/.ssh/known_hosts
+
+      # --delay-updates：檔案先全部傳到暫存檔，最後一次換上，訪客不會看到半套新版
+      # --delete：網站上多出來的舊檔會被刪掉（.htaccess 與 .well-known 例外，免得把 SSL 驗證或快取設定洗掉）
+      - name: Upload public/ with rsync
+        timeout-minutes: 8
+        run: |
+          rsync -az --delete --delay-updates \
+            --exclude '.DS_Store' \
+            --exclude '.htaccess' \
+            --exclude '.well-known/' \
+            -e "ssh -p 18765 -o BatchMode=yes -o ConnectTimeout=20" \
+            public/ "${{ secrets.SG_USER }}@${{ secrets.SG_HOST }}:${{ secrets.SG_PATH }}/"
+
+      - name: Smoke test
+        run: |
+          sleep 5
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$SITE_URL/" || true)
+          echo "$SITE_URL 回應 HTTP $code"
+          if [ "$code" != "200" ]; then
+            echo "::warning::網站回應不是 200（可能是 DNS／SSL 還沒設好，或 SiteGround 快取尚未更新）"
+          fi
