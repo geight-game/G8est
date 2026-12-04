@@ -68,8 +68,13 @@
   function renderGrid() {
     $("#grid").innerHTML = Array.from({ length: MAX }, (_, i) => {
       const g = byId(mine[i]);
-      if (!g) return `<div class="slot" aria-label="Empty slot ${i + 1}">+</div>`;
-      return `<div class="slot filled" style="background:${gradient(g)}">
+      if (!g) {
+        // Any empty box opens the picker; the game lands in the next free slot (highlighted)
+        const next = i === mine.length;
+        return `<button class="slot empty${next ? " next" : ""}" data-slot="${i}" type="button"
+          aria-label="Add a game to slot ${mine.length + 1}"><span class="n">${i + 1}</span><span class="plus">+</span></button>`;
+      }
+      return `<div class="slot filled" data-slot="${i}" role="button" tabindex="0" aria-label="Slot ${i + 1}: ${esc(g.title)}. Change game" style="background:${gradient(g)}">
         <span class="n">${i + 1}</span>
         <div class="ctl">
           <button data-act="left" data-i="${i}" title="Move earlier" ${i === 0 ? "disabled" : ""}>◀</button>
@@ -84,23 +89,28 @@
     $("#clear").disabled = mine.length === 0;
   }
 
+  // ---------- picker popup ----------
+  let target = -1; // slot index the picker fills; equal to mine.length means "append"
+
   function renderResults() {
     const q = $("#game-search").value.trim();
     const ul = $("#results");
-    if (!q) { ul.innerHTML = ""; return; }
     const ql = q.toLowerCase();
-    const full = mine.length >= MAX;
-    const matches = all().filter((g) => g.title.toLowerCase().includes(ql)).slice(0, 8);
+    const current = mine[target];
+    // Empty query: browse the catalog, most popular first
+    const matches = (q ? all().filter((g) => g.title.toLowerCase().includes(ql)) : [...all()].sort((a, b) => b.seed - a.seed))
+      .slice(0, q ? 30 : 60);
     let html = matches.map((g) => {
+      const isCur = g.id === current;
       const has = mine.includes(g.id);
-      const off = has || full;
-      return `<li class="${off ? "disabled" : ""}" data-id="${esc(g.id)}">
+      return `<li class="${has ? "disabled" : ""}" data-id="${esc(g.id)}">
         <div class="cover" style="background:${gradient(g)}">${esc(initials(g.title))}</div>
         <div class="meta"><b>${esc(g.title)}</b><small>${esc(g.genre)}${g.year ? " · " + esc(g.year) : ""}</small></div>
-        <span class="add">${has ? "Added" : full ? "Full" : "+ Add"}</span></li>`;
+        <span class="add">${isCur ? "Current" : has ? "In list" : current ? "Swap in" : "+ Add"}</span></li>`;
     }).join("");
+    if (q && !matches.length) html = `<li class="disabled none">No games match “${esc(q)}”.</li>`;
     const exact = all().some((g) => g.title.toLowerCase() === ql);
-    if (!exact && !full) {
+    if (q && !exact) {
       html += `<li data-new="${esc(q)}"><div class="cover" style="background:#2b3042">+</div>
         <div class="meta"><b>Add “${esc(q)}” as a new game</b><small>Not in the catalog yet</small></div>
         <span class="add">+ Add</span></li>`;
@@ -117,9 +127,29 @@
   }
 
   function addGame(id) {
-    if (mine.length >= MAX || mine.includes(id) || !byId(id)) return;
-    mine.push(id);
+    if (mine.includes(id) || !byId(id)) return;
+    if (target >= 0 && target < mine.length) mine[target] = id; // replace the game in that box
+    else if (mine.length < MAX) mine.push(id);
+    else return;
     persist();
+  }
+
+  function openPicker(i) {
+    target = Math.min(i, mine.length);
+    const g = byId(mine[target]);
+    $("#picker-title").textContent = g ? `Slot ${target + 1}: replace ${g.title}` : `Slot ${target + 1}: pick a game`;
+    $("#game-search").value = "";
+    renderResults();
+    const d = $("#picker");
+    if (d.showModal) d.showModal(); else d.setAttribute("open", "");
+    $("#results").scrollTop = 0;
+    $("#game-search").focus();
+  }
+
+  function closePicker() {
+    const d = $("#picker");
+    if (d.close) d.close(); else d.removeAttribute("open");
+    target = -1;
   }
 
   function addCustom(title) {
@@ -281,14 +311,27 @@
       const li = e.target.closest("li");
       if (!li || li.classList.contains("disabled")) return;
       if (li.dataset.new !== undefined) addCustom(li.dataset.new); else addGame(li.dataset.id);
-      $("#game-search").value = "";
-      renderResults();
-      $("#game-search").focus();
+      closePicker();
+    });
+    $("#picker-close").addEventListener("click", closePicker);
+    $("#picker").addEventListener("close", () => (target = -1));
+    // Click on the dimmed backdrop closes the popup
+    $("#picker").addEventListener("click", (e) => { if (e.target === e.currentTarget) closePicker(); });
+
+    $("#grid").addEventListener("keydown", (e) => {
+      if ((e.key === "Enter" || e.key === " ") && e.target.matches(".slot.filled")) {
+        e.preventDefault();
+        openPicker(+e.target.dataset.slot);
+      }
     });
 
     $("#grid").addEventListener("click", (e) => {
       const b = e.target.closest("button[data-act]");
-      if (!b) return;
+      if (!b) {
+        const slot = e.target.closest("[data-slot]");
+        if (slot && !slot.disabled) openPicker(+slot.dataset.slot);
+        return;
+      }
       const i = +b.dataset.i;
       if (b.dataset.act === "remove") mine.splice(i, 1);
       else {

@@ -44,7 +44,7 @@
     <section id="editor" class="panel">
       <div class="editor-head">
         <h2>My Top 9</h2>
-        <p class="sub">Search and add games. The order matters: slot 1 is your favourite.</p>
+        <p class="sub">Tap a box to pick a game. Tap a filled box to swap it. Slot 1 is your favourite.</p>
       </div>
 
       <div id="grid" class="grid"></div>
@@ -56,12 +56,20 @@
         <span id="status" class="status" role="status"></span>
       </div>
 
-      <div class="search-box">
-        <input id="game-search" type="search" placeholder="Search for a game to add…" autocomplete="off" />
-        <ul id="results" class="results"></ul>
-      </div>
     </section>
   </main>
+
+  <dialog id="picker" class="picker" aria-labelledby="picker-title">
+   <div class="picker-in">
+    <div class="picker-head">
+      <h3 id="picker-title">Pick a game</h3>
+      <button id="picker-close" class="x" type="button" aria-label="Close">✕</button>
+    </div>
+    <input id="game-search" type="search" placeholder="Search games…" autocomplete="off" />
+    <ul id="results" class="results"></ul>
+   </div>
+  </dialog>
+
 
   <footer>G8est prototype · sample data only</footer>
 
