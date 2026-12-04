@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>G8est — Rank your games</title>
-  <meta name="description" content="Pick the nine games that shaped you. Together, everyone's lists make the ranking." />
+  <meta name="description" content="Pick your nine favourite games from G-EIGHT 2026. Together, everyone's lists make the ranking." />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -26,18 +26,19 @@
     <!-- RANKINGS -->
     <section id="rankings" class="panel is-active">
       <div class="hero">
-        <p class="eyebrow">Your games. Your ranking.</p>
-        <h1>The games people rank highest</h1>
-        <p class="sub">Everyone picks nine. First place earns 9 points, ninth earns 1. Add your list and watch the board move.</p>
+        <p class="eyebrow">G-EIGHT 2026 exhibitors</p>
+        <h1>Which G-EIGHT games are the best?</h1>
+        <p class="sub">Pick your nine favourites from this year's exhibitor games. First place earns 9 points, ninth earns 1.</p>
         <button class="btn" data-goto="editor">Choose my 9 games →</button>
       </div>
 
       <div class="filters">
         <input id="rank-search" type="search" placeholder="Search the ranking…" />
-        <select id="rank-genre"><option value="">All genres</option></select>
+        <select id="rank-genre"><option value="">All zones</option></select>
+        <label class="chk"><input type="checkbox" class="r18" /> Show 18+</label>
       </div>
       <ol id="board" class="board"></ol>
-      <p class="note">Prototype: scores combine placeholder seed data with your own list, stored only in this browser.</p>
+      <p class="note">Games: G-EIGHT 2026 exhibitor listings. No shared votes yet: points come only from your own list, stored in this browser.</p>
     </section>
 
     <!-- EDITOR -->
@@ -65,13 +66,16 @@
       <h3 id="picker-title">Pick a game</h3>
       <button id="picker-close" class="x" type="button" aria-label="Close">✕</button>
     </div>
-    <input id="game-search" type="search" placeholder="Search games…" autocomplete="off" />
+    <div class="picker-tools">
+      <input id="game-search" type="search" placeholder="Search title, developer or booth (e.g. CC-070)…" autocomplete="off" />
+      <label class="chk"><input type="checkbox" class="r18" /> 18+</label>
+    </div>
     <ul id="results" class="results"></ul>
    </div>
   </dialog>
 
 
-  <footer>G8est prototype · sample data only</footer>
+  <footer>G8est prototype · game list from G-EIGHT 2026 exhibitors</footer>
 
   <script src="data/games.js"></script>
   <script src="app.js"></script>

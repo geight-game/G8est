@@ -2,6 +2,7 @@
   const $ = (s, el = document) => el.querySelector(s);
   const LS_MINE = "g8est.mine";
   const LS_CUSTOM = "g8est.custom";
+  const LS_R18 = "g8est.r18";
   const MAX = 9;
 
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -11,6 +12,7 @@
   let custom = load(LS_CUSTOM, []);   // games users added that aren't in the catalog
   let mine = load(LS_MINE, []);       // ordered array of game ids, max 9
   let shared = null;                  // list parsed from a share link, not yet adopted
+  let showRated = load(LS_R18, false); // 18+ (HH booth) games are hidden unless turned on
 
   const all = () => [...GAMES, ...custom];
   const byId = (id) => all().find((g) => g.id === id);
@@ -22,7 +24,15 @@
     const h = hue(g.id);
     return `linear-gradient(135deg, hsl(${h} 60% 42%), hsl(${(h + 50) % 360} 65% 28%))`;
   };
-  const initials = (t) => t.replace(/^the\s+/i, "").split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase();
+  const initials = (t) => {
+    t = t.replace(/^the\s+/i, "").replace(/[《》「」『』"“”]/g, "").trim();
+    if (/^[\u3040-\u30ff\u3400-\u9fff]/.test(t)) return [...t].slice(0, 2).join(""); // CJK: first two characters
+    return t.split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase();
+  };
+  // Secondary line: English title (if different), developer, zone, booth
+  const sub = (g) => [g.en, g.dev, g.genre, g.year].filter(Boolean).map(esc).join(" · ");
+  const visible = (g) => showRated || !g.rated || mine.includes(g.id);
+  const matches = (g, ql) => [g.title, g.en, g.dev, g.year].some((v) => v && String(v).toLowerCase().includes(ql));
 
   // ---------- scoring ----------
   function leaderboard() {
@@ -32,7 +42,7 @@
       const r = map.get(id);
       if (r) { r.points += MAX - i; r.lists += 1; r.inMine = true; }
     });
-    rows.sort((a, b) => b.points - a.points || a.g.title.localeCompare(b.g.title));
+    rows.sort((a, b) => b.points - a.points || String(a.g.year).localeCompare(String(b.g.year)));
     rows.forEach((r, i) => (r.rank = i + 1));
     return rows;
   }
@@ -42,8 +52,8 @@
     const q = $("#rank-search").value.trim().toLowerCase();
     const genre = $("#rank-genre").value;
     const rows = leaderboard();
-    const top = rows[0] ? rows[0].points : 1;
-    const shown = rows.filter((r) => (!genre || r.g.genre === genre) && (!q || r.g.title.toLowerCase().includes(q)));
+    const top = Math.max(1, rows[0] ? rows[0].points : 1);
+    const shown = rows.filter((r) => visible(r.g) && (!genre || r.g.genre === genre) && (!q || matches(r.g, q)));
     $("#board").innerHTML = shown.length
       ? shown.map((r) => `
         <li class="row${r.inMine ? " mine" : ""}">
@@ -51,16 +61,16 @@
           <div class="cover" style="background:${gradient(r.g)}">${esc(initials(r.g.title))}</div>
           <div class="meta">
             <b title="${esc(r.g.title)}">${esc(r.g.title)}</b>
-            <small>${esc(r.g.genre)}${r.g.year ? " · " + esc(r.g.year) : ""}${r.inMine ? " · in your list" : ""}</small>
-            <div class="bar"><i style="width:${Math.max(2, (r.points / top) * 100)}%"></i></div>
+            <small>${sub(r.g)}${r.inMine ? " · in your list" : ""}</small>
+            <div class="bar"><i style="width:${r.points ? Math.max(2, (r.points / top) * 100) : 0}%"></i></div>
           </div>
-          <div class="score"><b>${r.points}</b><small>${r.lists} lists</small></div>
+          <div class="score"><b>${r.points}</b><small>${r.lists} ${r.lists === 1 ? "list" : "lists"}</small></div>
         </li>`).join("")
       : `<li class="empty">No games match.</li>`;
   }
 
   function fillGenres() {
-    const genres = [...new Set(GAMES.map((g) => g.genre))].sort();
+    const genres = [...new Set(GAMES.map((g) => g.genre))]; // catalog order: Creators' Zone, Enterprise, Rated
     $("#rank-genre").insertAdjacentHTML("beforeend", genres.map((g) => `<option>${esc(g)}</option>`).join(""));
   }
 
@@ -97,20 +107,21 @@
     const ul = $("#results");
     const ql = q.toLowerCase();
     const current = mine[target];
-    // Empty query: browse the catalog, most popular first
-    const matches = (q ? all().filter((g) => g.title.toLowerCase().includes(ql)) : [...all()].sort((a, b) => b.seed - a.seed))
-      .slice(0, q ? 30 : 60);
-    let html = matches.map((g) => {
+    const pool = all().filter(visible);
+    // Empty query: browse the whole catalog in booth order
+    const found = (q ? pool.filter((g) => matches(g, ql)) : pool).slice(0, q ? 50 : 300);
+    let html = found.map((g) => {
       const isCur = g.id === current;
       const has = mine.includes(g.id);
       return `<li class="${has ? "disabled" : ""}" data-id="${esc(g.id)}">
         <div class="cover" style="background:${gradient(g)}">${esc(initials(g.title))}</div>
-        <div class="meta"><b>${esc(g.title)}</b><small>${esc(g.genre)}${g.year ? " · " + esc(g.year) : ""}</small></div>
+        <div class="meta"><b>${esc(g.title)}</b><small>${sub(g)}</small></div>
         <span class="add">${isCur ? "Current" : has ? "In list" : current ? "Swap in" : "+ Add"}</span></li>`;
     }).join("");
-    if (q && !matches.length) html = `<li class="disabled none">No games match “${esc(q)}”.</li>`;
-    const exact = all().some((g) => g.title.toLowerCase() === ql);
-    if (q && !exact) {
+    if (q && !found.length) html = `<li class="disabled none">No games match “${esc(q)}”.</li>`;
+    const exact = all().some((g) => g.title.toLowerCase() === ql || (g.en && g.en.toLowerCase() === ql));
+    const boothQuery = /^[a-z]{2}-?\d+$/i.test(q); // a booth number, not a game name
+    if (q && !exact && !boothQuery) {
       html += `<li data-new="${esc(q)}"><div class="cover" style="background:#2b3042">+</div>
         <div class="meta"><b>Add “${esc(q)}” as a new game</b><small>Not in the catalog yet</small></div>
         <span class="add">+ Add</span></li>`;
@@ -300,6 +311,16 @@
     document.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.goto)));
     $("#rank-search").addEventListener("input", renderBoard);
     $("#rank-genre").addEventListener("change", renderBoard);
+    document.querySelectorAll(".r18").forEach((c) => {
+      c.checked = showRated;
+      c.addEventListener("change", () => {
+        showRated = c.checked;
+        document.querySelectorAll(".r18").forEach((o) => (o.checked = showRated));
+        store(LS_R18, showRated);
+        renderBoard();
+        renderResults();
+      });
+    });
     $("#game-search").addEventListener("input", renderResults);
     $("#game-search").addEventListener("keydown", (e) => {
       if (e.key !== "Enter") return;

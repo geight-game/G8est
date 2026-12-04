@@ -13,7 +13,7 @@ Inspired by [my9games.net](https://my9games.net/en) (shareable 3x3 picks) and [s
 ## Prototype limits
 
 - Static site, no backend. Your list lives in `localStorage`, so it only affects the leaderboard in your own browser.
-- `data/games.js` holds ~65 sample games with placeholder seed scores.
+- `data/games.js` holds the G-EIGHT 2026 exhibitor games (233 titles: Creators' Zone, Enterprise and Rated 18+ booths), copied from the organizer's public listing sheets. Rated (HH-) games are hidden unless "Show 18+" is ticked. Every game starts at 0 points: there are no shared votes yet.
 - No cover art yet. Tiles are generated gradients.
 
 ## Run it
@@ -31,7 +31,7 @@ python3 -m http.server 8000
 ## Next steps
 
 1. Backend (Supabase, Cloudflare D1 or similar) so submissions from everyone feed one real leaderboard.
-2. Real game data and covers from IGDB (needs a Twitch developer key, so it should go through a small server or edge function).
+2. Key visuals for covers (the listing sheets link them on Drive / the geight.io posts), and syncing the list from the sheet or geight.io instead of a hand-copied file.
 3. Accounts or at least one-list-per-device protection against vote stuffing.
 4. Period filters (all time, this year) and per-genre leaderboards.
 
@@ -42,4 +42,4 @@ python3 -m http.server 8000
 | `index.html` | Page structure |
 | `styles.css` | Styling |
 | `app.js` | Rankings, editor, sharing, image export |
-| `data/games.js` | Sample catalog and seed scores |
+| `data/games.js` | G-EIGHT 2026 exhibitor game catalog |
