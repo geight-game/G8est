@@ -1,59 +1,59 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-Hant">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>G8est — Rank your games</title>
-  <meta name="description" content="Pick your eight favourite games from G-EIGHT 2026. Together, everyone's lists make the ranking." />
+  <title>G8est — G-EIGHT 2026 遊戲排行</title>
+  <meta name="description" content="從 G-EIGHT 2026 參展遊戲選出你最愛的八款，大家的清單合起來就是排行榜。" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="top">
     <a class="logo" href="./">G<span>8</span>est</a>
     <nav>
-      <button class="tab is-active" data-tab="rankings">Rankings</button>
-      <button class="tab" data-tab="editor">My Top 8</button>
+      <button class="tab is-active" data-tab="rankings">排行榜</button>
+      <button class="tab" data-tab="editor">我的前八名</button>
     </nav>
   </header>
 
   <main>
     <div id="shared-banner" class="banner" hidden>
-      <span>You're viewing a shared list.</span>
-      <button id="use-shared" class="btn small">Make it my list</button>
-      <button id="dismiss-shared" class="btn small ghost">Dismiss</button>
+      <span>你正在看別人分享的清單。</span>
+      <button id="use-shared" class="btn small">存成我的清單</button>
+      <button id="dismiss-shared" class="btn small ghost">關閉</button>
     </div>
 
     <!-- RANKINGS -->
     <section id="rankings" class="panel is-active">
       <div class="hero">
-        <p class="eyebrow">G-EIGHT 2026 exhibitors</p>
-        <h1>Which G-EIGHT games are the best?</h1>
-        <p class="sub">Pick your eight favourites from this year's exhibitor games. First place earns 8 points, eighth earns 1.</p>
-        <button class="btn" data-goto="editor">Choose my 8 games →</button>
+        <p class="eyebrow">G-EIGHT 2026 參展遊戲</p>
+        <h1>今年 G-EIGHT 最好玩的是哪款？</h1>
+        <p class="sub">從今年的參展遊戲選出你最愛的八款。第一名得 8 分，第八名得 1 分。</p>
+        <button class="btn cta" data-goto="editor">選出我的前八名 →</button>
       </div>
 
       <div class="filters">
-        <input id="rank-search" type="search" placeholder="Search the ranking…" />
-        <select id="rank-genre"><option value="">All zones</option></select>
-        <label class="chk"><input type="checkbox" class="r18" /> Show 18+</label>
+        <input id="rank-search" type="search" placeholder="搜尋遊戲、開發者或攤位…" />
+        <select id="rank-genre"><option value="">全部區域</option></select>
+        <label class="chk"><input type="checkbox" class="r18" /> 顯示 18+</label>
       </div>
       <ol id="board" class="board"></ol>
-      <p class="note">Games: G-EIGHT 2026 exhibitor listings. No shared votes yet: points come only from your own list, stored in this browser.</p>
+      <p class="note">遊戲與主視覺來自 G-EIGHT 官網參展作品。目前還沒有共用投票，分數只來自你自己的清單，存在這個瀏覽器裡。點遊戲名稱可到官網看介紹。</p>
     </section>
 
     <!-- EDITOR -->
     <section id="editor" class="panel">
       <div class="editor-head">
-        <h2>My Top 8</h2>
-        <p class="sub">Tap a box to pick a game. Tap a filled box to swap it. Slot 1 is your favourite; 霸姬 keeps the centre.</p>
+        <h2>我的前八名</h2>
+        <p class="sub">點方框選遊戲，點已選的遊戲可以更換。第 1 格是你的最愛，霸姬守在正中間。</p>
       </div>
 
       <div id="grid" class="grid"></div>
 
       <div class="actions">
-        <button id="download" class="btn">Download image</button>
-        <button id="copy-link" class="btn ghost">Copy share link</button>
-        <button id="clear" class="btn ghost danger">Clear</button>
+        <button id="download" class="btn">下載圖片</button>
+        <button id="copy-link" class="btn ghost">複製分享連結</button>
+        <button id="clear" class="btn ghost danger">清空</button>
         <span id="status" class="status" role="status"></span>
       </div>
 
@@ -63,11 +63,11 @@
   <dialog id="picker" class="picker" aria-labelledby="picker-title">
    <div class="picker-in">
     <div class="picker-head">
-      <h3 id="picker-title">Pick a game</h3>
-      <button id="picker-close" class="x" type="button" aria-label="Close">✕</button>
+      <h3 id="picker-title">選擇遊戲</h3>
+      <button id="picker-close" class="x" type="button" aria-label="關閉">✕</button>
     </div>
     <div class="picker-tools">
-      <input id="game-search" type="search" placeholder="Search title, developer or booth (e.g. CC-070)…" autocomplete="off" />
+      <input id="game-search" type="search" placeholder="搜尋遊戲、開發者或攤位（例如 CC-070）…" autocomplete="off" />
       <label class="chk"><input type="checkbox" class="r18" /> 18+</label>
     </div>
     <ul id="results" class="results"></ul>
@@ -75,7 +75,7 @@
   </dialog>
 
 
-  <footer>G8est prototype · game list from G-EIGHT 2026 exhibitors</footer>
+  <footer>G8est 原型 · 遊戲資料來自 G-EIGHT 2026 官網</footer>
 
   <script src="data/games.js"></script>
   <script src="app.js"></script>

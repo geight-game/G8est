@@ -87,6 +87,24 @@ jobs:
 
       # --delay-updates：檔案先全部傳到暫存檔，最後一次換上，訪客不會看到半套新版
       # --delete：網站上多出來的舊檔會被刪掉（.htaccess 與 .well-known 例外，免得把 SSL 驗證或快取設定洗掉）
+      # 先確認伺服器上的目標資料夾存在。不存在時列出 ~/www 底下有哪些網站資料夾，方便對照 SG_PATH。
+      # （rsync 只會建立最後一層資料夾，上層不存在就會出現 mkdir ... No such file or directory）
+      - name: Check target folder on server
+        timeout-minutes: 1
+        env:
+          SG_PATH: ${{ secrets.SG_PATH }}
+        run: |
+          ssh -p 18765 -o BatchMode=yes -o ConnectTimeout=20 \
+            "${{ secrets.SG_USER }}@${{ secrets.SG_HOST }}" sh -s -- "$SG_PATH" <<'EOS'
+          p="$1"
+          echo "home: $HOME"
+          if [ -d "$p" ]; then echo "目標資料夾存在"; exit 0; fi
+          echo "::error::伺服器上找不到 SG_PATH 指的資料夾（相對路徑是從 $HOME 算起）"
+          echo "~/www 底下的網站資料夾："
+          ls -1 "$HOME/www" 2>/dev/null || ls -1 "$HOME"
+          exit 1
+          EOS
+
       - name: Upload site with rsync
         timeout-minutes: 8
         run: |

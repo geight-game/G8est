@@ -34,8 +34,11 @@
     if (/^[\u3040-\u30ff\u3400-\u9fff]/.test(t)) return [...t].slice(0, 2).join(""); // CJK: first two characters
     return t.split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase();
   };
+  // Square cover: key visual from geight.io when there is one, else a coloured tile with initials
+  const cover = (g) => `<div class="cover" style="background:${gradient(g)}">${esc(initials(g.title))}${g.img
+    ? `<img src="${esc(g.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />` : ""}</div>`;
   // Secondary line: English title (if different), developer, zone, booth
-  const sub = (g) => [g.en, g.dev, g.genre, g.year].filter(Boolean).map(esc).join(" · ");
+  const sub = (g) => [g.en, g.dev, g.genre === "Custom" ? "自訂" : g.genre, g.year].filter(Boolean).map(esc).join(" · ");
   const visible = (g) => showRated || !g.rated || mine.includes(g.id);
   const matches = (g, ql) => [g.title, g.en, g.dev, g.year].some((v) => v && String(v).toLowerCase().includes(ql));
 
@@ -63,15 +66,17 @@
       ? shown.map((r) => `
         <li class="row${r.inMine ? " mine" : ""}">
           <div class="rk">${r.rank}</div>
-          <div class="cover" style="background:${gradient(r.g)}">${esc(initials(r.g.title))}</div>
+          ${r.g.url ? `<a class="cover-link" href="${esc(r.g.url)}" target="_blank" rel="noopener" aria-label="${esc(r.g.title)} 官網頁面">${cover(r.g)}</a>` : cover(r.g)}
           <div class="meta">
-            <b title="${esc(r.g.title)}">${esc(r.g.title)}</b>
-            <small>${sub(r.g)}${r.inMine ? " · in your list" : ""}</small>
+            ${r.g.url
+              ? `<a class="title" href="${esc(r.g.url)}" target="_blank" rel="noopener" title="到 G-EIGHT 官網看《${esc(r.g.title)}》">${esc(r.g.title)} <span class="ext">↗</span></a>`
+              : `<b title="${esc(r.g.title)}">${esc(r.g.title)}</b>`}
+            <small>${sub(r.g)}${r.inMine ? " · 在你的清單" : ""}</small>
             <div class="bar"><i style="width:${r.points ? Math.max(2, (r.points / top) * 100) : 0}%"></i></div>
           </div>
-          <div class="score"><b>${r.points}</b><small>${r.lists} ${r.lists === 1 ? "list" : "lists"}</small></div>
+          <div class="score"><b>${r.points}</b><small>${r.lists} 份清單</small></div>
         </li>`).join("")
-      : `<li class="empty">No games match.</li>`;
+      : `<li class="empty">找不到符合的遊戲。</li>`;
   }
 
   function fillGenres() {
@@ -87,14 +92,14 @@
         // Any empty box opens the picker; the game lands in the next free slot (highlighted)
         const next = i === mine.length;
         return `<button class="slot empty${next ? " next" : ""}" data-slot="${i}" type="button"
-          aria-label="Add a game to slot ${mine.length + 1}"><span class="n">${i + 1}</span><span class="plus">+</span></button>`;
+          aria-label="新增遊戲到第 ${mine.length + 1} 格"><span class="n">${i + 1}</span><span class="plus">+</span></button>`;
       }
-      return `<div class="slot filled" data-slot="${i}" role="button" tabindex="0" aria-label="Slot ${i + 1}: ${esc(g.title)}. Change game" style="background:${gradient(g)}">
+      return `<div class="slot filled" data-slot="${i}" role="button" tabindex="0" aria-label="第 ${i + 1} 名：${esc(g.title)}，點擊更換" style="background:${g.img ? `linear-gradient(180deg, rgba(0,0,0,.35), rgba(0,0,0,0) 35%, rgba(0,0,0,0) 55%, rgba(0,0,0,.8)), url('${esc(g.img)}') center / cover, ` : ""}${gradient(g)}">
         <span class="n">${i + 1}</span>
         <div class="ctl">
-          <button data-act="left" data-i="${i}" title="Move earlier" ${i === 0 ? "disabled" : ""}>◀</button>
-          <button data-act="right" data-i="${i}" title="Move later" ${i === mine.length - 1 ? "disabled" : ""}>▶</button>
-          <button data-act="remove" data-i="${i}" title="Remove">✕</button>
+          <button data-act="left" data-i="${i}" title="往前移" ${i === 0 ? "disabled" : ""}>◀</button>
+          <button data-act="right" data-i="${i}" title="往後移" ${i === mine.length - 1 ? "disabled" : ""}>▶</button>
+          <button data-act="remove" data-i="${i}" title="移除">✕</button>
         </div>
         <span class="t">${esc(g.title)}</span>
       </div>`;
@@ -123,17 +128,17 @@
       const isCur = g.id === current;
       const has = mine.includes(g.id);
       return `<li class="${has ? "disabled" : ""}" data-id="${esc(g.id)}">
-        <div class="cover" style="background:${gradient(g)}">${esc(initials(g.title))}</div>
+        ${cover(g)}
         <div class="meta"><b>${esc(g.title)}</b><small>${sub(g)}</small></div>
-        <span class="add">${isCur ? "Current" : has ? "In list" : current ? "Swap in" : "+ Add"}</span></li>`;
+        <span class="add">${isCur ? "目前" : has ? "已選" : current ? "換上" : "+ 選擇"}</span></li>`;
     }).join("");
-    if (q && !found.length) html = `<li class="disabled none">No games match “${esc(q)}”.</li>`;
+    if (q && !found.length) html = `<li class="disabled none">找不到「${esc(q)}」。</li>`;
     const exact = all().some((g) => g.title.toLowerCase() === ql || (g.en && g.en.toLowerCase() === ql));
     const boothQuery = /^[a-z]{2}-?\d+$/i.test(q); // a booth number, not a game name
     if (q && !exact && !boothQuery) {
       html += `<li data-new="${esc(q)}"><div class="cover" style="background:#2b3042">+</div>
-        <div class="meta"><b>Add “${esc(q)}” as a new game</b><small>Not in the catalog yet</small></div>
-        <span class="add">+ Add</span></li>`;
+        <div class="meta"><b>新增「${esc(q)}」</b><small>不在參展名單中的遊戲</small></div>
+        <span class="add">+ 新增</span></li>`;
     }
     ul.innerHTML = html;
   }
@@ -157,7 +162,7 @@
   function openPicker(i) {
     target = Math.min(i, mine.length);
     const g = byId(mine[target]);
-    $("#picker-title").textContent = g ? `Slot ${target + 1}: replace ${g.title}` : `Slot ${target + 1}: pick a game`;
+    $("#picker-title").textContent = g ? `第 ${target + 1} 名：更換《${g.title}》` : `第 ${target + 1} 名：選擇遊戲`;
     $("#game-search").value = "";
     renderResults();
     const d = $("#picker");
@@ -238,7 +243,7 @@
     $("#grid").style.pointerEvents = "";
     history.replaceState(null, "", location.pathname);
     persist();
-    say("List saved as yours.");
+    say("已存成你的清單。");
   }
 
   // ---------- image export ----------
@@ -251,9 +256,9 @@
     const x = c.getContext("2d");
     x.fillStyle = "#0e1016"; x.fillRect(0, 0, W, H);
     x.fillStyle = "#ffb020"; x.font = "700 22px system-ui, sans-serif"; x.textBaseline = "alphabetic";
-    x.fillText("YOUR GAMES. YOUR STORY.", PAD, 56);
+    x.fillText("G-EIGHT 2026", PAD, 56);
     x.fillStyle = "#eceef4"; x.font = "800 40px system-ui, sans-serif";
-    x.fillText("My Top 8 Games", PAD, 100);
+    x.fillText("我的 G-EIGHT 前八名", PAD, 100);
     {
       const col = CENTER % 3, row = Math.floor(CENTER / 3);
       const px = PAD + col * (S + GAP), py = HEAD + row * (S + GAP);
@@ -292,10 +297,12 @@
   }
 
   function wrap(ctx, text, maxW) {
-    const words = text.split(/\s+/), lines = [];
+    // CJK titles have no spaces: break them per character
+    const words = /\s/.test(text) ? text.split(/\s+/) : [...text], lines = [];
+    const sep = /\s/.test(text) ? " " : "";
     let cur = "";
     for (const w of words) {
-      const t = cur ? cur + " " + w : w;
+      const t = cur ? cur + sep + w : w;
       if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t;
     }
     if (cur) lines.push(cur);
@@ -310,7 +317,7 @@
 
   function download() {
     drawImage().toBlob((blob) => {
-      if (!blob) return say("Couldn't create the image.");
+      if (!blob) return say("無法產生圖片。");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = "my-top-8-games.png";
@@ -395,8 +402,8 @@
     $("#clear").addEventListener("click", () => { mine = []; persist(); });
     $("#copy-link").addEventListener("click", async () => {
       const url = shareUrl();
-      try { await navigator.clipboard.writeText(url); say("Link copied."); }
-      catch { window.prompt("Copy this link:", url); }
+      try { await navigator.clipboard.writeText(url); say("已複製連結。"); }
+      catch { say("無法複製，請手動複製網址列。"); }
     });
     $("#use-shared").addEventListener("click", adoptShared);
     $("#dismiss-shared").addEventListener("click", () => {
