@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>G8est — G-EIGHT 2026 遊戲排行</title>
-  <meta name="description" content="從 G-EIGHT 2026 參展遊戲選出你最愛的八款，大家的清單合起來就是排行榜。" />
+  <title>G8est — G-EIGHT 遊戲排行</title>
+  <meta name="description" content="從 G-EIGHT 2022–2026 參展遊戲選出你最愛的八款，大家的清單合起來就是排行榜。" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -26,15 +26,16 @@
     <!-- RANKINGS -->
     <section id="rankings" class="panel is-active">
       <div class="hero">
-        <p class="eyebrow">G-EIGHT 2026 參展遊戲</p>
-        <h1>今年 G-EIGHT 最好玩的是哪款？</h1>
-        <p class="sub">從今年的參展遊戲選出你最愛的八款。</p>
+        <p class="eyebrow">G-EIGHT 2022–2026 參展遊戲</p>
+        <h1>G-EIGHT 最好玩的是哪款？</h1>
+        <p class="sub">從歷屆參展遊戲選出你最愛的八款。</p>
         <button class="btn cta" data-goto="editor">選出我的前八名 →</button>
       </div>
 
       <div class="filters">
         <input id="rank-search" type="search" placeholder="搜尋遊戲、開發者或攤位…" />
-        <select id="rank-genre"><option value="">全部區域</option></select>
+        <select id="rank-year" aria-label="參展年份"><option value="">全部年份</option></select>
+        <select id="rank-genre" aria-label="區域"><option value="">全部區域</option></select>
         <label class="chk"><input type="checkbox" class="r18" /> 顯示 18+</label>
         <div class="seg" id="view-seg" role="group" aria-label="排行榜排版">
           <button type="button" data-view="list">列表</button>
@@ -42,7 +43,7 @@
         </div>
       </div>
       <ol id="board" class="board"></ol>
-      <p class="note">遊戲與主視覺來自 G-EIGHT 官網參展作品。目前還沒有共用投票，分數只來自你自己的清單，存在這個瀏覽器裡。點遊戲名稱可到官網看介紹。</p>
+      <p class="note">遊戲與主視覺來自 G-EIGHT 官網 2022–2026 參展作品；同一款遊戲參展多年時，以最新一年的資料為準。目前還沒有共用投票，分數只來自你自己的清單，存在這個瀏覽器裡。點遊戲名稱可到官網看介紹。</p>
     </section>
 
     <!-- EDITOR -->
@@ -84,7 +85,7 @@
   </dialog>
 
 
-  <footer>G8est 原型 · 遊戲資料來自 G-EIGHT 2026 官網</footer>
+  <footer>G8est 原型 · 遊戲資料來自 G-EIGHT 官網 2022–2026 參展作品</footer>
 
   <script src="data/games.js"></script>
   <script src="app.js"></script>
