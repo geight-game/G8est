@@ -322,3 +322,18 @@ footer { display: flex; justify-content: center; align-items: flex-end; gap: 14p
   .c-jelly-yellow { width: 30px; right: 3%; }
 }
 @media (prefers-reduced-motion: reduce) { .float, .hop { animation: none; } }
+
+/* ---------- share to social media ---------- */
+.share-row { display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; margin: -12px 0 26px; }
+.share-label { color: var(--muted); font-size: 13px; margin-right: 2px; }
+.sbtn {
+  font: inherit; font-size: 13px; font-weight: 700; color: #fff; border: 0; border-radius: 999px;
+  padding: 7px 14px; cursor: pointer; transition: transform .15s, opacity .15s;
+}
+.sbtn:hover { transform: translateY(-1px); }
+.sbtn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+.sbtn.fb { background: #1877f2; }
+.sbtn.x { background: #111; }
+.sbtn.line { background: #06c755; }
+.sbtn.threads { background: #222; }
+.sbtn.more { background: var(--panel); color: var(--accent); border: 1px solid #b7c4dc; }

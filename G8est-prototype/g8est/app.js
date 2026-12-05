@@ -194,6 +194,7 @@
     } else grid.innerHTML = cells.join("");
     $("#download").disabled = mine.length === 0;
     $("#copy-link").disabled = mine.length === 0;
+    document.querySelectorAll("#share-row [data-share]").forEach((b) => (b.disabled = mine.length === 0));
     $("#clear").disabled = mine.length === 0;
   }
 
@@ -501,8 +502,7 @@
     return kvCache.get(url);
   }
 
-  async function download() {
-    say("產生圖片中…");
+  async function makeBlob() {
     const kv = {};
     // the default picture is loaded once at start; if that attempt failed, try again now
     if (!centerImg && defaultImg.complete && !defaultImg.naturalWidth) {
@@ -521,14 +521,49 @@
     }));
     let canvas = drawImage(kv);
     try { canvas.toDataURL(); } catch { canvas = drawImage(); } // a tainted canvas can't be exported
-    canvas.toBlob((blob) => {
+    return new Promise((ok) => canvas.toBlob(ok, "image/png"));
+  }
+
+  async function download() {
+    say("產生圖片中…");
+    const blob = await makeBlob();
+    {
       if (!blob) return say("無法產生圖片。");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = "g8est.png";
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    }, "image/png");
+    }
+  }
+
+  // ---------- share to social media ----------
+  function shareText() {
+    const names = mine.map(byId).filter(Boolean).map((g) => g.title);
+    const top = names.slice(0, 3).join("、") + (names.length > 3 ? "…" : "");
+    return `${titleText()}：${top}\n你最愛的 G-EIGHT 遊戲是哪款？ #G8est #GEIGHT`;
+  }
+  const SHARE = {
+    facebook: (u) => `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(u)}`,
+    x: (u, t) => `https://x.com/intent/post?text=${encodeURIComponent(t)}&url=${encodeURIComponent(u)}`,
+    line: (u, t) => `https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(u)}&text=${encodeURIComponent(t)}`,
+    threads: (u, t) => `https://www.threads.net/intent/post?text=${encodeURIComponent(t + "\n" + u)}`,
+  };
+  async function shareTo(where) {
+    if (!mine.length) return say("先選幾款遊戲再分享。");
+    const url = shareUrl(), text = shareText();
+    if (where !== "native") {
+      window.open(SHARE[where](url, text), "_blank", "noopener,width=640,height=640");
+      return;
+    }
+    say("產生圖片中…");
+    const blob = await makeBlob();
+    const file = blob && new File([blob], "g8est.png", { type: "image/png" });
+    try {
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], text, url });
+      else await navigator.share({ text, url });
+      say("");
+    } catch (e) { if (e.name !== "AbortError") say("無法分享，請改用下載圖片。"); }
   }
 
   // ---------- misc UI ----------
@@ -675,6 +710,8 @@
     });
 
     $("#download").addEventListener("click", download);
+    $("#share-row [data-share=native]").hidden = !navigator.share;
+    document.querySelectorAll("#share-row [data-share]").forEach((b) => b.addEventListener("click", () => shareTo(b.dataset.share)));
     $("#clear").addEventListener("click", () => { mine = []; persist(); });
     $("#copy-link").addEventListener("click", async () => {
       const url = shareUrl();
