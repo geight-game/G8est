@@ -4,13 +4,14 @@
   const LS_CUSTOM = "g8est.custom";
   const LS_R18 = "g8est.r18";
   const LS_NAME = "g8est.name";
+  const LS_VIEW = "g8est.view";     // ranking view: "list" or "kv" (key-visual grid)
+  const LS_LAYOUT = "g8est.layout"; // top-8 layout: "grid" (3x3) or "pyramid" (1-3-5)
   const LS_CENTER = "g8est.center"; // the player's own centre image (data URL), replaces 霸姬
   const MAX = 8;
   const CENTER = 4; // grid cell (0-8) that holds 霸姬 instead of a pick
   // 霸姬 artwork, linked by URL for now (Drive: [26_4-09] 2026 霸姬 / Ｑ版霸姬2026.png).
   // Swap in the geight.io media URL once it is uploaded there.
   const BAJI_IMG = "https://lh3.googleusercontent.com/d/16AAny1jQiYHUDkzDfgpNC6yu_gx7bpe9=s800";
-  const cellOf = (i) => (i < CENTER ? i : i + 1); // pick index -> grid cell
 
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } };
@@ -22,6 +23,8 @@
   let showRated = load(LS_R18, false); // 18+ (HH booth) games are hidden unless turned on
   let myName = load(LS_NAME, "");
   let centerImg = load(LS_CENTER, "");   // "" = use 霸姬
+  let view = load(LS_VIEW, "list");
+  let layout = load(LS_LAYOUT, "grid");
 
   const all = () => [...GAMES, ...custom];
   const byId = (id) => all().find((g) => g.id === id);
@@ -66,6 +69,11 @@
     const rows = leaderboard();
     const top = Math.max(1, rows[0] ? rows[0].points : 1);
     const shown = rows.filter((r) => visible(r.g) && (!genre || r.g.genre === genre) && (!q || matches(r.g, q)));
+    $("#board").classList.toggle("kv", view === "kv");
+    if (view === "kv") {
+      $("#board").innerHTML = shown.length ? shown.map(kvCard).join("") : `<li class="empty">找不到符合的遊戲。</li>`;
+      return;
+    }
     $("#board").innerHTML = shown.length
       ? shown.map((r) => `
         <li class="row${r.inMine ? " mine" : ""}">
@@ -81,6 +89,30 @@
           <div class="score"><b>${r.points}</b><small>${r.lists} 份清單</small></div>
         </li>`).join("")
       : `<li class="empty">找不到符合的遊戲。</li>`;
+  }
+
+  // Key-visual card for the ranking grid; the overlay with exhibitor info shows on hover / keyboard focus
+  function kvCard(r) {
+    const g = r.g;
+    const facts = [
+      ["開發者", g.dev],
+      ["參展單位", g.exh],
+      ["攤位", [g.year, g.genre].filter(Boolean).join(" · ")],
+    ].filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("");
+    const inner = `
+      <div class="kv-img" style="background:${gradient(g)}"><span class="ini">${esc(initials(g.title))}</span>${g.img
+        ? `<img src="${esc(g.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />` : ""}</div>
+      <span class="kv-rank">${r.rank}</span>
+      <div class="kv-foot"><b>${esc(g.title)}</b><span class="kv-pts">${r.points} 分</span></div>
+      <div class="kv-info">
+        <b>${esc(g.title)}</b>${g.en ? `<small>${esc(g.en)}</small>` : ""}
+        <dl>${facts}</dl>
+        ${g.intro ? `<p>${esc(g.intro)}</p>` : ""}
+        ${g.url ? `<span class="go">前往官網 ↗</span>` : ""}
+      </div>`;
+    return `<li class="kv-card${r.inMine ? " mine" : ""}">${g.url
+      ? `<a href="${esc(g.url)}" target="_blank" rel="noopener" aria-label="第 ${r.rank} 名 ${esc(g.title)}，到 G-EIGHT 官網">${inner}</a>`
+      : `<div tabindex="0">${inner}</div>`}</li>`;
   }
 
   function fillGenres() {
@@ -109,14 +141,20 @@
     // Centre: the player's own picture if they uploaded one, else 霸姬
     cells.splice(CENTER, 0, `<div class="slot baji${centerImg ? " own" : ""}">
       <label class="center-pick" title="${centerImg ? "更換中間的圖片" : "上傳自己的圖片取代霸姬"}">
-        <img src="${centerImg ? esc(centerImg) : BAJI_IMG}" alt="${centerImg ? "我的圖片" : "霸姬"}" referrerpolicy="no-referrer" onerror="this.remove()" />
+        <img src="${centerImg ? esc(centerImg) : BAJI_IMG}" alt="${centerImg ? "我的圖片" : "霸姬"}" crossorigin="anonymous" referrerpolicy="no-referrer" onerror="this.remove()" />
         ${centerImg ? "" : "<span class=\"cap\">霸姬</span>"}
         <span class="center-hint">${centerImg ? "更換圖片" : "上傳自己的圖片"}</span>
         <input id="center-file" type="file" accept="image/*" />
       </label>
       ${centerImg ? `<button class="center-reset" type="button" title="改回霸姬" aria-label="改回霸姬">✕</button>` : ""}
     </div>`);
-    $("#grid").innerHTML = cells.join("");
+    const grid = $("#grid");
+    grid.classList.toggle("pyramid", layout === "pyramid");
+    if (layout === "pyramid") {
+      // 1-3-5: centre picture on top, ranks 1-3, then ranks 4-8
+      const centre = cells.splice(CENTER, 1)[0];
+      grid.innerHTML = `<div class="prow r1">${centre}</div><div class="prow r2">${cells.slice(0, 3).join("")}</div><div class="prow r3">${cells.slice(3).join("")}</div>`;
+    } else grid.innerHTML = cells.join("");
     $("#download").disabled = mine.length === 0;
     $("#copy-link").disabled = mine.length === 0;
     $("#clear").disabled = mine.length === 0;
@@ -266,7 +304,25 @@
   // ---------- image export ----------
   function drawImage(kv = {}) { // kv: game id -> CORS-loaded key visual
     // 3:4 portrait: 1200 x 1600
-    const W = 1200, H = 1600, S = 360, GAP = 12, PAD = (W - S * 3 - GAP * 2) / 2, HEAD = 290;
+    const W = 1200, H = 1600, GAP = 12, PAD = 48, HEAD = 290;
+    // Box positions: "c" = centre picture, 0-7 = ranks
+    const boxes = [];
+    if (layout === "pyramid") {
+      // three box sizes, widest rows nearly edge to edge, filling the 3:4 height
+      const rows = [[440, ["c"]], [376, [0, 1, 2]], [220, [3, 4, 5, 6, 7]]];
+      let y = HEAD + 20;
+      for (const [S, ids] of rows) {
+        const rowW = ids.length * S + (ids.length - 1) * GAP;
+        ids.forEach((id, k) => boxes.push({ id, x: (W - rowW) / 2 + k * (S + GAP), y, S }));
+        y += S + 30;
+      }
+    } else {
+      const S = 360;
+      for (let cell = 0; cell < 9; cell++) {
+        const id = cell === CENTER ? "c" : cell < CENTER ? cell : cell - 1;
+        boxes.push({ id, x: PAD + (cell % 3) * (S + GAP), y: HEAD + Math.floor(cell / 3) * (S + GAP), S });
+      }
+    }
     const c = document.createElement("canvas");
     c.width = W; c.height = H;
     const x = c.getContext("2d");
@@ -278,9 +334,8 @@
     let fs = 76; // shrink a long name until the title fits on one line
     do { x.font = `800 ${fs}px system-ui, sans-serif`; } while (x.measureText(title).width > W - PAD * 2 && (fs -= 4) > 28);
     x.fillText(title, PAD, 225);
-    {
-      const col = CENTER % 3, row = Math.floor(CENTER / 3);
-      const px = PAD + col * (S + GAP), py = HEAD + row * (S + GAP);
+    for (const { id, x: px, y: py, S } of boxes) {
+     if (id === "c") {
       x.fillStyle = "#2a2208"; x.fillRect(px, py, S, S);
       const ci = centerCanvasImg();
       if (ci && ci.complete && ci.naturalWidth) {
@@ -291,13 +346,12 @@
         x.drawImage(ci, px + (S - w) / 2, py + (S - h) / 2, w, h);
         x.restore();
       } else {
-        x.fillStyle = "#ffb020"; x.font = "800 64px system-ui, sans-serif"; x.textAlign = "center";
-        x.fillText("霸姬", px + S / 2, py + S / 2 + 22); x.textAlign = "start";
+        x.fillStyle = "#ffb020"; x.font = `800 ${Math.round(S / 6)}px system-ui, sans-serif`; x.textAlign = "center";
+        x.fillText("霸姬", px + S / 2, py + S / 2 + S / 18); x.textAlign = "start";
       }
-    }
-    for (let i = 0; i < MAX; i++) {
-      const cell = cellOf(i), col = cell % 3, row = Math.floor(cell / 3);
-      const px = PAD + col * (S + GAP), py = HEAD + row * (S + GAP);
+      continue;
+     }
+      const i = id;
       const g = byId(mine[i]);
       if (!g) {
         x.strokeStyle = "#262b38"; x.lineWidth = 3; x.setLineDash([10, 8]);
@@ -321,11 +375,13 @@
         x.fillStyle = shade; x.fillRect(px, py, S, S);
         x.restore();
       }
-      x.fillStyle = "rgba(255,255,255,.9)"; x.font = "800 40px system-ui, sans-serif";
-      x.fillText(String(i + 1), px + 18, py + 52);
-      x.fillStyle = "#fff"; x.font = "700 30px system-ui, sans-serif";
-      const lines = wrap(x, g.title, S - 36).slice(-3);
-      lines.forEach((ln, k) => x.fillText(ln, px + 18, py + S - 22 - (lines.length - 1 - k) * 36));
+      // text scales with the box (pyramid boxes come in three sizes)
+      const m = Math.round(S * 0.05), nf = Math.round(S * 0.11), tf = Math.max(18, Math.round(S * 0.08));
+      x.fillStyle = "rgba(255,255,255,.9)"; x.font = `800 ${nf}px system-ui, sans-serif`;
+      x.fillText(String(i + 1), px + m, py + m + nf * 0.85);
+      x.fillStyle = "#fff"; x.font = `700 ${tf}px system-ui, sans-serif`;
+      const lines = wrap(x, g.title, S - m * 2).slice(-3);
+      lines.forEach((ln, k) => x.fillText(ln, px + m, py + S - m - (lines.length - 1 - k) * tf * 1.2));
     }
     x.fillStyle = "#8a91a6"; x.font = "500 26px system-ui, sans-serif";
     x.fillText("G8est · G-EIGHT 2026 參展遊戲", PAD, H - 80);
@@ -347,7 +403,7 @@
 
   // CORS copy of 霸姬 for the canvas. If the host refuses CORS it simply doesn't load,
   // and the image shows the name instead (a non-CORS image would block the export).
-  const bajiImg = new Image();
+  let bajiImg = new Image();
   bajiImg.crossOrigin = "anonymous";
   bajiImg.src = BAJI_IMG;
   let ownImg = null; // decoded copy of the uploaded centre picture
@@ -398,8 +454,16 @@
   async function download() {
     say("產生圖片中…");
     const kv = {};
+    // 霸姬 is loaded once at start; if that attempt failed, try again now
+    if (!centerImg && bajiImg.complete && !bajiImg.naturalWidth) {
+      bajiImg = new Image();
+      bajiImg.crossOrigin = "anonymous";
+      bajiImg.src = BAJI_IMG;
+    }
     const ci = centerCanvasImg();
-    if (ci && !ci.complete) await new Promise((ok) => { ci.onload = ci.onerror = ok; setTimeout(ok, 5000); });
+    if (ci && !(ci.complete && ci.naturalWidth)) {
+      await new Promise((ok) => { ci.addEventListener("load", ok); ci.addEventListener("error", ok); setTimeout(ok, 10000); });
+    }
     await Promise.all(mine.map(async (id) => {
       const g = byId(id);
       if (g && g.img) { const im = await loadCors(g.img); if (im) kv[id] = im; }
@@ -436,6 +500,14 @@
     document.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.goto)));
     $("#rank-search").addEventListener("input", renderBoard);
     $("#rank-genre").addEventListener("change", renderBoard);
+    // segmented switches: ranking view and top-8 layout
+    const seg = (sel, attr, get, set) => {
+      const sync = () => document.querySelectorAll(`${sel} button`).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset[attr] === get())));
+      document.querySelectorAll(`${sel} button`).forEach((b) => b.addEventListener("click", () => { set(b.dataset[attr]); sync(); }));
+      sync();
+    };
+    seg("#view-seg", "view", () => view, (v) => { view = v; store(LS_VIEW, v); renderBoard(); });
+    seg("#layout-seg", "layout", () => layout, (v) => { layout = v; store(LS_LAYOUT, v); renderGrid(); });
     document.querySelectorAll(".r18").forEach((c) => {
       c.checked = showRated;
       c.addEventListener("change", () => {
