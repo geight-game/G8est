@@ -6,12 +6,11 @@
   const LS_NAME = "g8est.name";
   const LS_VIEW = "g8est.view";     // ranking view: "list" or "kv" (key-visual grid)
   const LS_LAYOUT = "g8est.layout"; // top-8 layout: "grid" (3x3) or "pyramid" (1-3-5)
-  const LS_CENTER = "g8est.center"; // the player's own centre image (data URL), replaces 霸姬
+  const LS_CENTER = "g8est.center"; // the player's own centre image (data URL), replaces the key visual
   const MAX = 8;
-  const CENTER = 4; // grid cell (0-8) that holds 霸姬 instead of a pick
-  // 霸姬 artwork, linked by URL for now (Drive: [26_4-09] 2026 霸姬 / Ｑ版霸姬2026.png).
-  // Swap in the geight.io media URL once it is uploaded there.
-  const BAJI_IMG = "https://lh3.googleusercontent.com/d/16AAny1jQiYHUDkzDfgpNC6yu_gx7bpe9=s800";
+  const CENTER = 4; // grid cell (0-8) that holds the centre picture instead of a pick
+  // Default centre picture: the square G-EIGHT 2026 key visual on geight.io (sent with CORS, so it can go into the share image)
+  const DEFAULT_CENTER_IMG = "https://geight.io/wp-content/uploads/2026/03/GEIGHT2026-%E6%96%B9%E5%BD%A2%E6%B5%B7%E5%A0%B11300x1300.webp";
 
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } };
@@ -22,7 +21,7 @@
   let shared = null;                  // list parsed from a share link, not yet adopted
   let showRated = load(LS_R18, false); // 18+ (HH booth) games are hidden unless turned on
   let myName = load(LS_NAME, "");
-  let centerImg = load(LS_CENTER, "");   // "" = use 霸姬
+  let centerImg = load(LS_CENTER, "");   // "" = use the 2026 key visual
   let view = load(LS_VIEW, "list");
   let layout = load(LS_LAYOUT, "grid");
 
@@ -176,15 +175,15 @@
         <span class="t">${esc(g.title)}</span>
       </div>`;
     });
-    // Centre: the player's own picture if they uploaded one, else 霸姬
+    // Centre: the player's own picture if they uploaded one, else the 2026 key visual
     cells.splice(CENTER, 0, `<div class="slot baji${centerImg ? " own" : ""}">
-      <label class="center-pick" title="${centerImg ? "更換中間的圖片" : "上傳自己的圖片取代霸姬"}">
-        <img src="${centerImg ? esc(centerImg) : BAJI_IMG}" alt="${centerImg ? "我的圖片" : "霸姬"}" crossorigin="anonymous" referrerpolicy="no-referrer" onerror="this.remove()" />
-        ${centerImg ? "" : "<span class=\"cap\">霸姬</span>"}
+      <label class="center-pick" title="${centerImg ? "更換中間的圖片" : "上傳自己的圖片取代主視覺"}">
+        <img src="${centerImg ? esc(centerImg) : DEFAULT_CENTER_IMG}" alt="${centerImg ? "我的圖片" : "G-EIGHT 2026 主視覺"}" crossorigin="anonymous" referrerpolicy="no-referrer" onerror="this.remove()" />
+        ${centerImg ? "" : "<span class=\"cap\">G-EIGHT</span>"}
         <span class="center-hint">${centerImg ? "更換圖片" : "上傳自己的圖片"}</span>
         <input id="center-file" type="file" accept="image/*" />
       </label>
-      ${centerImg ? `<button class="center-reset" type="button" title="改回霸姬" aria-label="改回霸姬">✕</button>` : ""}
+      ${centerImg ? `<button class="center-reset" type="button" title="改回主視覺" aria-label="改回主視覺">✕</button>` : ""}
     </div>`);
     const grid = $("#grid");
     grid.classList.toggle("pyramid", layout === "pyramid");
@@ -377,15 +376,15 @@
       x.fillStyle = "#2a2208"; x.fillRect(px, py, S, S);
       const ci = centerCanvasImg();
       if (ci && ci.complete && ci.naturalWidth) {
-        // own picture fills the square; 霸姬 is fitted whole
-        const r = (centerImg ? Math.max : Math.min)(S / ci.naturalWidth, S / ci.naturalHeight);
+        // fill the square (cover)
+        const r = Math.max(S / ci.naturalWidth, S / ci.naturalHeight);
         const w = ci.naturalWidth * r, h = ci.naturalHeight * r;
         x.save(); x.beginPath(); x.rect(px, py, S, S); x.clip();
         x.drawImage(ci, px + (S - w) / 2, py + (S - h) / 2, w, h);
         x.restore();
       } else {
         x.fillStyle = "#ffb020"; x.font = `800 ${Math.round(S / 6)}px system-ui, sans-serif`; x.textAlign = "center";
-        x.fillText("霸姬", px + S / 2, py + S / 2 + S / 18); x.textAlign = "start";
+        x.fillText("G-EIGHT", px + S / 2, py + S / 2 + S / 18); x.textAlign = "start";
       }
       continue;
      }
@@ -439,14 +438,14 @@
     return lines;
   }
 
-  // CORS copy of 霸姬 for the canvas. If the host refuses CORS it simply doesn't load,
+  // CORS copy of the default centre picture for the canvas. If the host refuses CORS it simply doesn't load,
   // and the image shows the name instead (a non-CORS image would block the export).
-  let bajiImg = new Image();
-  bajiImg.crossOrigin = "anonymous";
-  bajiImg.src = BAJI_IMG;
+  let defaultImg = new Image();
+  defaultImg.crossOrigin = "anonymous";
+  defaultImg.src = DEFAULT_CENTER_IMG;
   let ownImg = null; // decoded copy of the uploaded centre picture
   function centerCanvasImg() {
-    if (!centerImg) return bajiImg;
+    if (!centerImg) return defaultImg;
     if (!ownImg || ownImg.src !== centerImg) { ownImg = new Image(); ownImg.src = centerImg; }
     return ownImg;
   }
@@ -492,11 +491,11 @@
   async function download() {
     say("產生圖片中…");
     const kv = {};
-    // 霸姬 is loaded once at start; if that attempt failed, try again now
-    if (!centerImg && bajiImg.complete && !bajiImg.naturalWidth) {
-      bajiImg = new Image();
-      bajiImg.crossOrigin = "anonymous";
-      bajiImg.src = BAJI_IMG;
+    // the default picture is loaded once at start; if that attempt failed, try again now
+    if (!centerImg && defaultImg.complete && !defaultImg.naturalWidth) {
+      defaultImg = new Image();
+      defaultImg.crossOrigin = "anonymous";
+      defaultImg.src = DEFAULT_CENTER_IMG;
     }
     const ci = centerCanvasImg();
     if (ci && !(ci.complete && ci.naturalWidth)) {

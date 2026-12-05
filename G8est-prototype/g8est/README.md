@@ -1,6 +1,6 @@
 # G8est
 
-A ranking site where people pick their eight favourite games (霸姬 fills the centre of the 3x3) and the combined lists produce the leaderboard.
+A ranking site where people pick their eight favourite games (the G-EIGHT 2026 key visual fills the centre, or a picture the player uploads) and the combined lists produce the leaderboard.
 
 Inspired by [my9games.net](https://my9games.net/en) (shareable 3x3 picks) and [stash.games](https://stash.games/) (big game database).
 

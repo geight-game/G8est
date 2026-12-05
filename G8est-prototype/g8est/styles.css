@@ -118,7 +118,7 @@ button.slot { background: none; font: inherit; cursor: pointer; width: 100%; }
 .slot.empty:hover { background: rgba(255,176,32,.08); border-color: var(--accent); }
 .slot.filled { cursor: pointer; }
 .slot.baji { margin: 0; border: 2px solid var(--accent); background: radial-gradient(circle at 50% 40%, #4a3a10, #1a1406); padding: 0; }
-.slot.baji img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; z-index: 1; }
+.slot.baji img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; border-radius: inherit; }
 .slot.baji .cap-old { color: var(--accent); font-weight: 800; font-size: clamp(18px, 4vw, 28px); }
 .slot.filled:hover { box-shadow: inset 0 0 0 3px rgba(255,255,255,.55); }
 .slot:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
@@ -198,7 +198,7 @@ footer a:hover { color: var(--text); text-decoration: underline; }
 }
 .slot.ghost .ctl { display: none; }
 
-/* centre tile: 霸姬 or the player's own picture */
+/* centre tile: the 2026 key visual or the player's own picture */
 .slot.baji .center-pick { position: absolute; inset: 0; display: grid; place-items: center; cursor: pointer; }
 .slot.baji .center-pick input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .slot.baji .center-pick:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: var(--radius); }
