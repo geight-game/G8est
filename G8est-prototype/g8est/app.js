@@ -368,10 +368,18 @@
     x.fillStyle = bg; x.fillRect(0, 0, W, H);
     x.fillStyle = "#4a68a6"; x.font = "700 30px system-ui, sans-serif"; x.textBaseline = "alphabetic";
     x.fillText("G-EIGHT", PAD, 130);
+    // ININ and DIDI stand beside the name, as they do next to the name field on the page
+    let castW = 0;
+    for (const [im, h] of [[CAST.inin, 150], [CAST.didi, 132]]) {
+      if (!(im.complete && im.naturalWidth)) continue;
+      const w = im.naturalWidth * h / im.naturalHeight;
+      castW += w + 18;
+      x.drawImage(im, W - PAD - castW + 18, 250 - h, w, h);
+    }
     x.fillStyle = "#34424d";
     const title = titleText();
     let fs = 76; // shrink a long name until the title fits on one line
-    do { x.font = `800 ${fs}px system-ui, sans-serif`; } while (x.measureText(title).width > W - PAD * 2 && (fs -= 4) > 28);
+    do { x.font = `800 ${fs}px system-ui, sans-serif`; } while (x.measureText(title).width > W - PAD * 2 - castW - 12 && (fs -= 4) > 28);
     x.fillText(title, PAD, 225);
     for (const { id, x: px, y: py, S } of boxes) {
      if (id === "c") {
@@ -442,6 +450,9 @@
 
   // CORS copy of the default centre picture for the canvas. If the host refuses CORS it simply doesn't load,
   // and the image shows the name instead (a non-CORS image would block the export).
+  const CAST = Object.fromEntries(["inin", "didi"].map((n) => {
+    const im = new Image(); im.src = `assets/chars/${n}.png`; return [n, im];
+  }));
   let defaultImg = new Image();
   defaultImg.crossOrigin = "anonymous";
   defaultImg.src = DEFAULT_CENTER_IMG;
@@ -499,6 +510,7 @@
       defaultImg.crossOrigin = "anonymous";
       defaultImg.src = DEFAULT_CENTER_IMG;
     }
+    await Promise.all(Object.values(CAST).map((im) => im.decode().catch(() => {})));
     const ci = centerCanvasImg();
     if (ci && !(ci.complete && ci.naturalWidth)) {
       await new Promise((ok) => { ci.addEventListener("load", ok); ci.addEventListener("error", ok); setTimeout(ok, 10000); });
