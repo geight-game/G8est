@@ -363,17 +363,19 @@
     const c = document.createElement("canvas");
     c.width = W; c.height = H;
     const x = c.getContext("2d");
-    x.fillStyle = "#0e1016"; x.fillRect(0, 0, W, H);
-    x.fillStyle = "#ffb020"; x.font = "700 30px system-ui, sans-serif"; x.textBaseline = "alphabetic";
+    const bg = x.createLinearGradient(0, 0, 0, H); // snowy sky of the 2026 key visual
+    bg.addColorStop(0, "#cbd5dc"); bg.addColorStop(.35, "#e6ebee"); bg.addColorStop(1, "#f4f5f4");
+    x.fillStyle = bg; x.fillRect(0, 0, W, H);
+    x.fillStyle = "#4a68a6"; x.font = "700 30px system-ui, sans-serif"; x.textBaseline = "alphabetic";
     x.fillText("G-EIGHT", PAD, 130);
-    x.fillStyle = "#eceef4";
+    x.fillStyle = "#34424d";
     const title = titleText();
     let fs = 76; // shrink a long name until the title fits on one line
     do { x.font = `800 ${fs}px system-ui, sans-serif`; } while (x.measureText(title).width > W - PAD * 2 && (fs -= 4) > 28);
     x.fillText(title, PAD, 225);
     for (const { id, x: px, y: py, S } of boxes) {
      if (id === "c") {
-      x.fillStyle = "#2a2208"; x.fillRect(px, py, S, S);
+      x.fillStyle = "#dfe6ea"; x.fillRect(px, py, S, S);
       const ci = centerCanvasImg();
       if (ci && ci.complete && ci.naturalWidth) {
         // fill the square (cover)
@@ -383,7 +385,7 @@
         x.drawImage(ci, px + (S - w) / 2, py + (S - h) / 2, w, h);
         x.restore();
       } else {
-        x.fillStyle = "#ffb020"; x.font = `800 ${Math.round(S / 6)}px system-ui, sans-serif`; x.textAlign = "center";
+        x.fillStyle = "#4a68a6"; x.font = `800 ${Math.round(S / 6)}px system-ui, sans-serif`; x.textAlign = "center";
         x.fillText("G-EIGHT", px + S / 2, py + S / 2 + S / 18); x.textAlign = "start";
       }
       continue;
@@ -391,7 +393,7 @@
       const i = id;
       const g = byId(mine[i]);
       if (!g) {
-        x.strokeStyle = "#262b38"; x.lineWidth = 3; x.setLineDash([10, 8]);
+        x.strokeStyle = "#b9c4cb"; x.lineWidth = 3; x.setLineDash([10, 8]);
         x.strokeRect(px + 1.5, py + 1.5, S - 3, S - 3); x.setLineDash([]);
         continue;
       }
@@ -420,7 +422,7 @@
       const lines = wrap(x, g.title, S - m * 2).slice(-3);
       lines.forEach((ln, k) => x.fillText(ln, px + m, py + S - m - (lines.length - 1 - k) * tf * 1.2));
     }
-    x.fillStyle = "#8a91a6"; x.font = "500 26px system-ui, sans-serif";
+    x.fillStyle = "#7a8891"; x.font = "500 26px system-ui, sans-serif";
     x.fillText("G8est · G-EIGHT 歷屆參展遊戲", PAD, H - 80);
     return c;
   }
