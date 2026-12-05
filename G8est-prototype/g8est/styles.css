@@ -255,7 +255,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; padding: 18px
 .grid.pyramid { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 620px; }
 .grid.pyramid .prow { display: flex; justify-content: center; gap: 10px; width: 100%; }
 .grid.pyramid .r1 .slot { width: 34%; }
-.grid.pyramid .r2 .slot { width: 26%; }
+.grid.pyramid .r2 .slot { width: calc((100% - 20px) / 3); }
 .grid.pyramid .r3 .slot { width: calc((100% - 40px) / 5); }
 .grid.pyramid .r3 .slot .t { font-size: 11px; }
 .grid.pyramid .r3 .slot .n { font-size: 15px; top: 4px; left: 6px; }
