@@ -63,20 +63,12 @@
   }
 
   // ---------- rankings view ----------
-  function renderBoard() {
-    const q = $("#rank-search").value.trim().toLowerCase();
-    const genre = $("#rank-genre").value;
-    const yr = Number($("#rank-year").value);
-    const rows = leaderboard();
-    const top = Math.max(1, rows[0] ? rows[0].points : 1);
-    const shown = rows.filter((r) => visible(r.g) && (!genre || r.g.genre === genre) && (!yr || (r.g.years || []).includes(yr)) && (!q || matches(r.g, q)));
-    $("#board").classList.toggle("kv", view === "kv");
-    if (view === "kv") {
-      $("#board").innerHTML = shown.length ? shown.map(kvCard).join("") : `<li class="empty">找不到符合的遊戲。</li>`;
-      return;
-    }
-    $("#board").innerHTML = shown.length
-      ? shown.map((r) => `
+  // Rows are added in pages as the visitor scrolls (see #board-more), so 700+ games don't render at once.
+  const PAGE = 30;
+  const board = { shown: [], top: 1, count: 0, key: "" };
+
+  function rowItem(r) {
+    return `
         <li class="row${r.inMine ? " mine" : ""}">
           <div class="rk">${r.rank}</div>
           ${r.g.url ? `<a class="cover-link" href="${esc(r.g.url)}" target="_blank" rel="noopener" aria-label="${esc(r.g.title)} 官網頁面">${cover(r.g)}</a>` : cover(r.g)}
@@ -85,11 +77,53 @@
               ? `<a class="title" href="${esc(r.g.url)}" target="_blank" rel="noopener" title="到 G-EIGHT 官網看《${esc(r.g.title)}》">${esc(r.g.title)} <span class="ext">↗</span></a>`
               : `<b title="${esc(r.g.title)}">${esc(r.g.title)}</b>`}
             <small>${sub(r.g)}${r.inMine ? " · 在你的清單" : ""}</small>
-            <div class="bar"><i style="width:${r.points ? Math.max(2, (r.points / top) * 100) : 0}%"></i></div>
+            <div class="bar"><i style="width:${r.points ? Math.max(2, (r.points / board.top) * 100) : 0}%"></i></div>
           </div>
           <div class="score"><b>${r.points}</b><small>${r.lists} 份清單</small></div>
-        </li>`).join("")
+        </li>`;
+  }
+
+  function renderBoard() {
+    const q = $("#rank-search").value.trim().toLowerCase();
+    const genre = $("#rank-genre").value;
+    const yr = Number($("#rank-year").value);
+    const rows = leaderboard();
+    board.top = Math.max(1, rows[0] ? rows[0].points : 1);
+    board.shown = rows.filter((r) => visible(r.g) && (!genre || r.g.genre === genre) && (!yr || (r.g.years || []).includes(yr)) && (!q || matches(r.g, q)));
+    // new filters or view start again at the top; anything else (a changed list) keeps what is loaded
+    const key = [view, q, genre, yr, showRated].join("|");
+    if (key !== board.key) { board.key = key; board.count = PAGE; }
+    board.count = Math.min(Math.max(board.count, PAGE), board.shown.length);
+    $("#board").classList.toggle("kv", view === "kv");
+    $("#board").innerHTML = board.shown.length
+      ? board.shown.slice(0, board.count).map(view === "kv" ? kvCard : rowItem).join("")
       : `<li class="empty">找不到符合的遊戲。</li>`;
+    $("#board-more").hidden = board.count >= board.shown.length;
+    requestAnimationFrame(fillBoardView);
+  }
+
+  // The observer only reports changes, so on a tall screen keep loading while the end is still near.
+  function fillBoardView() {
+    const more = $("#board-more");
+    if (!more.hidden && more.getBoundingClientRect().top < innerHeight + 800) loadMoreBoard();
+  }
+
+  function loadMoreBoard() {
+    if (board.count >= board.shown.length) return;
+    const next = board.shown.slice(board.count, board.count + PAGE);
+    board.count += next.length;
+    $("#board").insertAdjacentHTML("beforeend", next.map(view === "kv" ? kvCard : rowItem).join(""));
+    $("#board-more").hidden = board.count >= board.shown.length;
+    requestAnimationFrame(fillBoardView);
+  }
+
+  function watchBoardEnd() {
+    const more = $("#board-more");
+    if ("IntersectionObserver" in window) {
+      // start loading a little before the end comes into view
+      new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) loadMoreBoard(); }, { rootMargin: "800px 0px" }).observe(more);
+    }
+    more.querySelector("button").addEventListener("click", loadMoreBoard);
   }
 
   // Key-visual card for the ranking grid; the overlay with exhibitor info shows on hover / keyboard focus
@@ -652,6 +686,7 @@
 
   fillGenres();
   bind();
+  watchBoardEnd();
   renderGrid();
   renderBoard();
   checkHash();
