@@ -14,7 +14,7 @@ Inspired by [my9games.net](https://my9games.net/en) (shareable 3x3 picks) and [s
 
 - Static site, no backend. Your list lives in `localStorage`, so it only affects the leaderboard in your own browser.
 - `data/games.js` holds the G-EIGHT exhibitor games of 2022–2026 (708 titles), built by `tools/build_catalog.py` from the public exhibitor posts on geight.io. There is one entry per game: a game shown in several years keeps its newest post (title, developer, booth, key visual, intro) and `years` lists every year it was shown. Posts of the same year stay separate unless their titles match exactly, so an all-ages and an 18+ edition are two entries. Rated games are hidden unless "顯示 18+" is ticked. Every game starts at 0 points: there are no shared votes yet. To refresh it, run `python3 tools/build_catalog.py` (behind a TLS-intercepting proxy, set `SSL_CERT_FILE` to its CA bundle).
-- **Steam account link** (`api/steam/`, PHP): visitors sign in through Steam OpenID. The server verifies the sign-in with Steam, reads the profile (name, avatar) with the Steam Web API and stores it in SQLite. Reading the wishlist is optional and needs the visitor's consent. Scoring does not use it yet: the plan is that only lists from linked accounts count. The settings and the database live outside `public_html` (see `deploy/g8est-private/config.example.php`). See the Steam 說明文件 for setup.
+- No cover art yet. Tiles are generated gradients.
 
 ## Run it
 
@@ -43,6 +43,4 @@ python3 -m http.server 8000
 | `styles.css` | Styling |
 | `app.js` | Rankings, editor, sharing, image export |
 | `data/games.js` | G-EIGHT 2022–2026 exhibitor game catalog (generated) |
-| `tools/build_catalog.py` | Rebuilds `data/games.js` from geight.io (not deployed) |
-| `api/steam/*.php` | Steam sign-in, account data, wishlist consent, sign-out / delete |
-| `../../deploy/g8est-private/config.example.php` | Server settings template (Steam API key, database path) |
+| `tools/build_catalog.py` | Rebuilds `data/games.js` from geight.io |
