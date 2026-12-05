@@ -1,6 +1,6 @@
 # G8est
 
-A ranking site where people pick their eight favourite games (霸姬 fills the centre of the 3x3) and the combined lists produce the leaderboard.
+A ranking site where people pick their eight favourite games (the G-EIGHT 2026 key visual fills the centre, or a picture the player uploads) and the combined lists produce the leaderboard.
 
 Inspired by [my9games.net](https://my9games.net/en) (shareable 3x3 picks) and [stash.games](https://stash.games/) (big game database).
 
@@ -13,7 +13,7 @@ Inspired by [my9games.net](https://my9games.net/en) (shareable 3x3 picks) and [s
 ## Prototype limits
 
 - Static site, no backend. Your list lives in `localStorage`, so it only affects the leaderboard in your own browser.
-- `data/games.js` holds the G-EIGHT exhibitor games of 2022–2026 (708 titles), built by `tools/build_catalog.py` from the public exhibitor posts on geight.io. There is one entry per game: a game shown in several years keeps its newest post (title, developer, booth, key visual, intro) and `years` lists every year it was shown. Posts of the same year stay separate unless their titles match exactly, so an all-ages and an 18+ edition are two entries. Rated games are hidden unless "顯示 18+" is ticked. Every game starts at 0 points: there are no shared votes yet. To refresh it, run `python3 tools/build_catalog.py` (behind a TLS-intercepting proxy, set `SSL_CERT_FILE` to its CA bundle).
+- `data/games.js` holds the G-EIGHT exhibitor games of 2022–2026 (708 titles), built by `tools/build_catalog.py` from the public exhibitor posts on geight.io. There is one entry per game: a game shown in several years keeps its newest post (title, developer, booth, key visual, intro) and `years` lists every year it was shown. Posts of the same year stay separate unless their titles match exactly, so an all-ages and an 18+ edition are two entries. Rated games are hidden by default: the ranking shows them only when the 分級遊戲 zone is picked, and the picker only when searching. Every game starts at 0 points: there are no shared votes yet. To refresh it, run `python3 tools/build_catalog.py` (behind a TLS-intercepting proxy, set `SSL_CERT_FILE` to its CA bundle).
 - No cover art yet. Tiles are generated gradients.
 
 ## Run it

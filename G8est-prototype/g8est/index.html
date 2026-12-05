@@ -36,20 +36,19 @@
         <input id="rank-search" type="search" placeholder="搜尋遊戲、開發者或攤位…" />
         <select id="rank-year" aria-label="參展年份"><option value="">全部年份</option></select>
         <select id="rank-genre" aria-label="區域"><option value="">全部區域</option></select>
-        <label class="chk"><input type="checkbox" class="r18" /> 顯示 18+</label>
         <div class="seg" id="view-seg" role="group" aria-label="排行榜排版">
           <button type="button" data-view="list">列表</button>
           <button type="button" data-view="kv">主視覺</button>
         </div>
       </div>
       <ol id="board" class="board"></ol>
-      <p class="note">遊戲與主視覺來自 G-EIGHT 官網 2022–2026 參展作品；同一款遊戲參展多年時，以最新一年的資料為準。目前還沒有共用投票，分數只來自你自己的清單，存在這個瀏覽器裡。點遊戲名稱可到官網看介紹。</p>
+      <div id="board-more" class="board-more" hidden><button type="button" class="btn ghost small">載入更多</button></div>
     </section>
 
     <!-- EDITOR -->
     <section id="editor" class="panel">
       <div class="editor-head">
-        <h2 class="name-title"><input id="name" type="text" maxlength="16" placeholder="你的名字" aria-label="你的名字" autocomplete="nickname" />的G8 est</h2>
+        <h2 class="name-title"><input id="name" type="text" maxlength="16" placeholder="輸入你的名字" aria-label="你的名字" autocomplete="nickname" /><label for="name" class="name-edit" title="編輯名字" aria-hidden="true">✎</label>的G8 est</h2>
       </div>
 
       <div class="layout-bar">
@@ -78,14 +77,13 @@
     </div>
     <div class="picker-tools">
       <input id="game-search" type="search" placeholder="搜尋遊戲、開發者或攤位（例如 CC-070）…" autocomplete="off" />
-      <label class="chk"><input type="checkbox" class="r18" /> 18+</label>
     </div>
     <ul id="results" class="results"></ul>
    </div>
   </dialog>
 
 
-  <footer>G8est 原型 · 遊戲資料來自 G-EIGHT 官網 2022–2026 參展作品</footer>
+  <footer><a href="https://geight.io/" target="_blank" rel="noopener">G-EIGHT 官網 ↗</a></footer>
 
   <script src="data/games.js"></script>
   <script src="app.js"></script>

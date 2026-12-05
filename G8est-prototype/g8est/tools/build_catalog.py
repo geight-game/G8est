@@ -20,7 +20,7 @@ FIELDS = "id,link,title,content,categories,translations,featured_media,jetpack_f
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "games.js")
 
 # Per year: the zh parent category, the en parent category (if any), and the
-# zh sub-categories that decide the zone. Order inside ZONES is priority.
+# zh sub-categories that decide the zone. Tabletop games count as indie (創作者專區).
 YEARS = {
     2026: dict(zh=602, en=609),
     2025: dict(zh=283, en=168),
@@ -29,7 +29,6 @@ YEARS = {
     2022: dict(zh=47, en=None),
 }
 RATED = {107, 140, 198, 312, 606}
-TABLETOP = {109, 142, 204}
 ENTERPRISE = {162, 41, 213, 450, 595, 750, 819}
 ZONE_BY_BOOTH = {"CC": "創作者專區", "EE": "企業參展", "HH": "分級遊戲"}
 
@@ -124,8 +123,6 @@ def zone(p, booth):
         return ZONE_BY_BOOTH[booth[:2]]
     if cats & RATED:
         return "分級遊戲"
-    if cats & TABLETOP:
-        return "桌上遊戲"
     if cats & ENTERPRISE:
         return "企業參展"
     return "創作者專區"

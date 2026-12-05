@@ -2,16 +2,14 @@
   const $ = (s, el = document) => el.querySelector(s);
   const LS_MINE = "g8est.mine";
   const LS_CUSTOM = "g8est.custom";
-  const LS_R18 = "g8est.r18";
   const LS_NAME = "g8est.name";
   const LS_VIEW = "g8est.view";     // ranking view: "list" or "kv" (key-visual grid)
   const LS_LAYOUT = "g8est.layout"; // top-8 layout: "grid" (3x3) or "pyramid" (1-3-5)
-  const LS_CENTER = "g8est.center"; // the player's own centre image (data URL), replaces 霸姬
+  const LS_CENTER = "g8est.center"; // the player's own centre image (data URL), replaces the key visual
   const MAX = 8;
-  const CENTER = 4; // grid cell (0-8) that holds 霸姬 instead of a pick
-  // 霸姬 artwork, linked by URL for now (Drive: [26_4-09] 2026 霸姬 / Ｑ版霸姬2026.png).
-  // Swap in the geight.io media URL once it is uploaded there.
-  const BAJI_IMG = "https://lh3.googleusercontent.com/d/16AAny1jQiYHUDkzDfgpNC6yu_gx7bpe9=s800";
+  const CENTER = 4; // grid cell (0-8) that holds the centre picture instead of a pick
+  // Default centre picture: the square G-EIGHT 2026 key visual on geight.io (sent with CORS, so it can go into the share image)
+  const DEFAULT_CENTER_IMG = "https://geight.io/wp-content/uploads/2026/03/GEIGHT2026-%E6%96%B9%E5%BD%A2%E6%B5%B7%E5%A0%B11300x1300.webp";
 
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } };
@@ -20,9 +18,8 @@
   let custom = load(LS_CUSTOM, []);   // games users added that aren't in the catalog
   let mine = load(LS_MINE, []);       // ordered array of game ids, max 8
   let shared = null;                  // list parsed from a share link, not yet adopted
-  let showRated = load(LS_R18, false); // 18+ (HH booth) games are hidden unless turned on
   let myName = load(LS_NAME, "");
-  let centerImg = load(LS_CENTER, "");   // "" = use 霸姬
+  let centerImg = load(LS_CENTER, "");   // "" = use the 2026 key visual
   let view = load(LS_VIEW, "list");
   let layout = load(LS_LAYOUT, "grid");
 
@@ -46,7 +43,9 @@
     ? `<img src="${esc(g.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />` : ""}</div>`;
   // Secondary line: English title (if different), developer, zone, booth
   const sub = (g) => [g.en, g.dev, g.genre === "Custom" ? "自訂" : g.genre, g.year].filter(Boolean).map(esc).join(" · ");
-  const visible = (g) => showRated || !g.rated || mine.includes(g.id);
+  // Rated (18+) games are hidden by default: they show only when asked for (the 分級遊戲 zone, or a search in the picker)
+  // and when they are already in the player's list.
+  const visible = (g, ask = false) => ask || !g.rated || mine.includes(g.id);
   const matches = (g, ql) => [g.title, g.en, g.dev, g.year].some((v) => v && String(v).toLowerCase().includes(ql));
 
   // ---------- scoring ----------
@@ -63,20 +62,12 @@
   }
 
   // ---------- rankings view ----------
-  function renderBoard() {
-    const q = $("#rank-search").value.trim().toLowerCase();
-    const genre = $("#rank-genre").value;
-    const yr = Number($("#rank-year").value);
-    const rows = leaderboard();
-    const top = Math.max(1, rows[0] ? rows[0].points : 1);
-    const shown = rows.filter((r) => visible(r.g) && (!genre || r.g.genre === genre) && (!yr || (r.g.years || []).includes(yr)) && (!q || matches(r.g, q)));
-    $("#board").classList.toggle("kv", view === "kv");
-    if (view === "kv") {
-      $("#board").innerHTML = shown.length ? shown.map(kvCard).join("") : `<li class="empty">找不到符合的遊戲。</li>`;
-      return;
-    }
-    $("#board").innerHTML = shown.length
-      ? shown.map((r) => `
+  // Rows are added in pages as the visitor scrolls (see #board-more), so 700+ games don't render at once.
+  const PAGE = 30;
+  const board = { shown: [], top: 1, count: 0, key: "" };
+
+  function rowItem(r) {
+    return `
         <li class="row${r.inMine ? " mine" : ""}">
           <div class="rk">${r.rank}</div>
           ${r.g.url ? `<a class="cover-link" href="${esc(r.g.url)}" target="_blank" rel="noopener" aria-label="${esc(r.g.title)} 官網頁面">${cover(r.g)}</a>` : cover(r.g)}
@@ -85,11 +76,53 @@
               ? `<a class="title" href="${esc(r.g.url)}" target="_blank" rel="noopener" title="到 G-EIGHT 官網看《${esc(r.g.title)}》">${esc(r.g.title)} <span class="ext">↗</span></a>`
               : `<b title="${esc(r.g.title)}">${esc(r.g.title)}</b>`}
             <small>${sub(r.g)}${r.inMine ? " · 在你的清單" : ""}</small>
-            <div class="bar"><i style="width:${r.points ? Math.max(2, (r.points / top) * 100) : 0}%"></i></div>
+            <div class="bar"><i style="width:${r.points ? Math.max(2, (r.points / board.top) * 100) : 0}%"></i></div>
           </div>
           <div class="score"><b>${r.points}</b><small>${r.lists} 份清單</small></div>
-        </li>`).join("")
+        </li>`;
+  }
+
+  function renderBoard() {
+    const q = $("#rank-search").value.trim().toLowerCase();
+    const genre = $("#rank-genre").value;
+    const yr = Number($("#rank-year").value);
+    const rows = leaderboard();
+    board.top = Math.max(1, rows[0] ? rows[0].points : 1);
+    board.shown = rows.filter((r) => visible(r.g, genre === "分級遊戲") && (!genre || r.g.genre === genre) && (!yr || (r.g.years || []).includes(yr)) && (!q || matches(r.g, q)));
+    // new filters or view start again at the top; anything else (a changed list) keeps what is loaded
+    const key = [view, q, genre, yr].join("|");
+    if (key !== board.key) { board.key = key; board.count = PAGE; }
+    board.count = Math.min(Math.max(board.count, PAGE), board.shown.length);
+    $("#board").classList.toggle("kv", view === "kv");
+    $("#board").innerHTML = board.shown.length
+      ? board.shown.slice(0, board.count).map(view === "kv" ? kvCard : rowItem).join("")
       : `<li class="empty">找不到符合的遊戲。</li>`;
+    $("#board-more").hidden = board.count >= board.shown.length;
+    requestAnimationFrame(fillBoardView);
+  }
+
+  // The observer only reports changes, so on a tall screen keep loading while the end is still near.
+  function fillBoardView() {
+    const more = $("#board-more");
+    if (!more.hidden && more.getBoundingClientRect().top < innerHeight + 800) loadMoreBoard();
+  }
+
+  function loadMoreBoard() {
+    if (board.count >= board.shown.length) return;
+    const next = board.shown.slice(board.count, board.count + PAGE);
+    board.count += next.length;
+    $("#board").insertAdjacentHTML("beforeend", next.map(view === "kv" ? kvCard : rowItem).join(""));
+    $("#board-more").hidden = board.count >= board.shown.length;
+    requestAnimationFrame(fillBoardView);
+  }
+
+  function watchBoardEnd() {
+    const more = $("#board-more");
+    if ("IntersectionObserver" in window) {
+      // start loading a little before the end comes into view
+      new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) loadMoreBoard(); }, { rootMargin: "800px 0px" }).observe(more);
+    }
+    more.querySelector("button").addEventListener("click", loadMoreBoard);
   }
 
   // Key-visual card for the ranking grid; the overlay with exhibitor info shows on hover / keyboard focus
@@ -142,15 +175,15 @@
         <span class="t">${esc(g.title)}</span>
       </div>`;
     });
-    // Centre: the player's own picture if they uploaded one, else 霸姬
+    // Centre: the player's own picture if they uploaded one, else the 2026 key visual
     cells.splice(CENTER, 0, `<div class="slot baji${centerImg ? " own" : ""}">
-      <label class="center-pick" title="${centerImg ? "更換中間的圖片" : "上傳自己的圖片取代霸姬"}">
-        <img src="${centerImg ? esc(centerImg) : BAJI_IMG}" alt="${centerImg ? "我的圖片" : "霸姬"}" crossorigin="anonymous" referrerpolicy="no-referrer" onerror="this.remove()" />
-        ${centerImg ? "" : "<span class=\"cap\">霸姬</span>"}
+      <label class="center-pick" title="${centerImg ? "更換中間的圖片" : "上傳自己的圖片取代主視覺"}">
+        <img src="${centerImg ? esc(centerImg) : DEFAULT_CENTER_IMG}" alt="${centerImg ? "我的圖片" : "G-EIGHT 2026 主視覺"}" crossorigin="anonymous" referrerpolicy="no-referrer" onerror="this.remove()" />
+        ${centerImg ? "" : "<span class=\"cap\">G-EIGHT</span>"}
         <span class="center-hint">${centerImg ? "更換圖片" : "上傳自己的圖片"}</span>
         <input id="center-file" type="file" accept="image/*" />
       </label>
-      ${centerImg ? `<button class="center-reset" type="button" title="改回霸姬" aria-label="改回霸姬">✕</button>` : ""}
+      ${centerImg ? `<button class="center-reset" type="button" title="改回主視覺" aria-label="改回主視覺">✕</button>` : ""}
     </div>`);
     const grid = $("#grid");
     grid.classList.toggle("pyramid", layout === "pyramid");
@@ -172,7 +205,7 @@
     const ul = $("#results");
     const ql = q.toLowerCase();
     const current = mine[target];
-    const pool = all().filter(visible);
+    const pool = all().filter((g) => visible(g, !!q));
     // Empty query: browse the whole catalog in booth order
     const found = (q ? pool.filter((g) => matches(g, ql)) : pool).slice(0, q ? 50 : 300);
     let html = found.map((g) => {
@@ -330,35 +363,37 @@
     const c = document.createElement("canvas");
     c.width = W; c.height = H;
     const x = c.getContext("2d");
-    x.fillStyle = "#0e1016"; x.fillRect(0, 0, W, H);
-    x.fillStyle = "#ffb020"; x.font = "700 30px system-ui, sans-serif"; x.textBaseline = "alphabetic";
+    const bg = x.createLinearGradient(0, 0, 0, H); // snowy sky of the 2026 key visual
+    bg.addColorStop(0, "#cbd5dc"); bg.addColorStop(.35, "#e6ebee"); bg.addColorStop(1, "#f4f5f4");
+    x.fillStyle = bg; x.fillRect(0, 0, W, H);
+    x.fillStyle = "#4a68a6"; x.font = "700 30px system-ui, sans-serif"; x.textBaseline = "alphabetic";
     x.fillText("G-EIGHT", PAD, 130);
-    x.fillStyle = "#eceef4";
+    x.fillStyle = "#34424d";
     const title = titleText();
     let fs = 76; // shrink a long name until the title fits on one line
     do { x.font = `800 ${fs}px system-ui, sans-serif`; } while (x.measureText(title).width > W - PAD * 2 && (fs -= 4) > 28);
     x.fillText(title, PAD, 225);
     for (const { id, x: px, y: py, S } of boxes) {
      if (id === "c") {
-      x.fillStyle = "#2a2208"; x.fillRect(px, py, S, S);
+      x.fillStyle = "#dfe6ea"; x.fillRect(px, py, S, S);
       const ci = centerCanvasImg();
       if (ci && ci.complete && ci.naturalWidth) {
-        // own picture fills the square; 霸姬 is fitted whole
-        const r = (centerImg ? Math.max : Math.min)(S / ci.naturalWidth, S / ci.naturalHeight);
+        // fill the square (cover)
+        const r = Math.max(S / ci.naturalWidth, S / ci.naturalHeight);
         const w = ci.naturalWidth * r, h = ci.naturalHeight * r;
         x.save(); x.beginPath(); x.rect(px, py, S, S); x.clip();
         x.drawImage(ci, px + (S - w) / 2, py + (S - h) / 2, w, h);
         x.restore();
       } else {
-        x.fillStyle = "#ffb020"; x.font = `800 ${Math.round(S / 6)}px system-ui, sans-serif`; x.textAlign = "center";
-        x.fillText("霸姬", px + S / 2, py + S / 2 + S / 18); x.textAlign = "start";
+        x.fillStyle = "#4a68a6"; x.font = `800 ${Math.round(S / 6)}px system-ui, sans-serif`; x.textAlign = "center";
+        x.fillText("G-EIGHT", px + S / 2, py + S / 2 + S / 18); x.textAlign = "start";
       }
       continue;
      }
       const i = id;
       const g = byId(mine[i]);
       if (!g) {
-        x.strokeStyle = "#262b38"; x.lineWidth = 3; x.setLineDash([10, 8]);
+        x.strokeStyle = "#b9c4cb"; x.lineWidth = 3; x.setLineDash([10, 8]);
         x.strokeRect(px + 1.5, py + 1.5, S - 3, S - 3); x.setLineDash([]);
         continue;
       }
@@ -387,7 +422,7 @@
       const lines = wrap(x, g.title, S - m * 2).slice(-3);
       lines.forEach((ln, k) => x.fillText(ln, px + m, py + S - m - (lines.length - 1 - k) * tf * 1.2));
     }
-    x.fillStyle = "#8a91a6"; x.font = "500 26px system-ui, sans-serif";
+    x.fillStyle = "#7a8891"; x.font = "500 26px system-ui, sans-serif";
     x.fillText("G8est · G-EIGHT 歷屆參展遊戲", PAD, H - 80);
     return c;
   }
@@ -405,14 +440,14 @@
     return lines;
   }
 
-  // CORS copy of 霸姬 for the canvas. If the host refuses CORS it simply doesn't load,
+  // CORS copy of the default centre picture for the canvas. If the host refuses CORS it simply doesn't load,
   // and the image shows the name instead (a non-CORS image would block the export).
-  let bajiImg = new Image();
-  bajiImg.crossOrigin = "anonymous";
-  bajiImg.src = BAJI_IMG;
+  let defaultImg = new Image();
+  defaultImg.crossOrigin = "anonymous";
+  defaultImg.src = DEFAULT_CENTER_IMG;
   let ownImg = null; // decoded copy of the uploaded centre picture
   function centerCanvasImg() {
-    if (!centerImg) return bajiImg;
+    if (!centerImg) return defaultImg;
     if (!ownImg || ownImg.src !== centerImg) { ownImg = new Image(); ownImg.src = centerImg; }
     return ownImg;
   }
@@ -458,11 +493,11 @@
   async function download() {
     say("產生圖片中…");
     const kv = {};
-    // 霸姬 is loaded once at start; if that attempt failed, try again now
-    if (!centerImg && bajiImg.complete && !bajiImg.naturalWidth) {
-      bajiImg = new Image();
-      bajiImg.crossOrigin = "anonymous";
-      bajiImg.src = BAJI_IMG;
+    // the default picture is loaded once at start; if that attempt failed, try again now
+    if (!centerImg && defaultImg.complete && !defaultImg.naturalWidth) {
+      defaultImg = new Image();
+      defaultImg.crossOrigin = "anonymous";
+      defaultImg.src = DEFAULT_CENTER_IMG;
     }
     const ci = centerCanvasImg();
     if (ci && !(ci.complete && ci.naturalWidth)) {
@@ -493,10 +528,13 @@
     statusTimer = setTimeout(() => (el.textContent = ""), 3000);
   }
 
+  let fitName = () => {};
+
   function showTab(name) {
     document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("is-active", b.dataset.tab === name));
     document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("is-active", p.id === name));
     window.scrollTo({ top: 0 });
+    if (name === "editor") fitName(); // a hidden field measures 0 wide, so size it once it shows
   }
 
   function bind() {
@@ -513,16 +551,6 @@
     };
     seg("#view-seg", "view", () => view, (v) => { view = v; store(LS_VIEW, v); renderBoard(); });
     seg("#layout-seg", "layout", () => layout, (v) => { layout = v; store(LS_LAYOUT, v); renderGrid(); });
-    document.querySelectorAll(".r18").forEach((c) => {
-      c.checked = showRated;
-      c.addEventListener("change", () => {
-        showRated = c.checked;
-        document.querySelectorAll(".r18").forEach((o) => (o.checked = showRated));
-        store(LS_R18, showRated);
-        renderBoard();
-        renderResults();
-      });
-    });
     $("#game-search").addEventListener("input", renderResults);
     $("#game-search").addEventListener("keydown", (e) => {
       if (e.key !== "Enter") return;
@@ -614,11 +642,12 @@
     const mirror = document.createElement("span");
     mirror.className = "name-mirror";
     $("#name").after(mirror);
-    const fitName = () => {
+    fitName = () => {
       mirror.textContent = $("#name").value || $("#name").placeholder;
-      $("#name").style.width = mirror.offsetWidth + 12 + "px";
+      $("#name").style.width = mirror.offsetWidth + 26 + "px"; // + padding and border
     };
     fitName();
+    if (document.fonts) document.fonts.ready.then(fitName);
     $("#name").addEventListener("input", () => { myName = $("#name").value; store(LS_NAME, myName); fitName(); });
 
     $("#grid").addEventListener("click", (e) => {
@@ -652,6 +681,7 @@
 
   fillGenres();
   bind();
+  watchBoardEnd();
   renderGrid();
   renderBoard();
   checkHash();
