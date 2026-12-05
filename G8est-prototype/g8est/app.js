@@ -57,7 +57,7 @@
       const r = map.get(id);
       if (r) { r.points += MAX - i; r.lists += 1; r.inMine = true; }
     });
-    rows.sort((a, b) => b.points - a.points || String(a.g.year).localeCompare(String(b.g.year)));
+    rows.sort((a, b) => b.points - a.points); // ties keep catalog order: newest year first, then booth
     rows.forEach((r, i) => (r.rank = i + 1));
     return rows;
   }
@@ -66,9 +66,10 @@
   function renderBoard() {
     const q = $("#rank-search").value.trim().toLowerCase();
     const genre = $("#rank-genre").value;
+    const yr = Number($("#rank-year").value);
     const rows = leaderboard();
     const top = Math.max(1, rows[0] ? rows[0].points : 1);
-    const shown = rows.filter((r) => visible(r.g) && (!genre || r.g.genre === genre) && (!q || matches(r.g, q)));
+    const shown = rows.filter((r) => visible(r.g) && (!genre || r.g.genre === genre) && (!yr || (r.g.years || []).includes(yr)) && (!q || matches(r.g, q)));
     $("#board").classList.toggle("kv", view === "kv");
     if (view === "kv") {
       $("#board").innerHTML = shown.length ? shown.map(kvCard).join("") : `<li class="empty">找不到符合的遊戲。</li>`;
@@ -97,7 +98,8 @@
     const facts = [
       ["開發者", g.dev],
       ["參展單位", g.exh],
-      ["攤位", [g.year, g.genre].filter(Boolean).join(" · ")],
+      ["參展年份", (g.years || []).join("、")],
+      ["攤位", [g.booth, g.genre].filter(Boolean).join(" · ")],
     ].filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("");
     const inner = `
       <div class="kv-img" style="background:${gradient(g)}"><span class="ini">${esc(initials(g.title))}</span>${g.img
@@ -118,6 +120,8 @@
   function fillGenres() {
     const genres = [...new Set(GAMES.map((g) => g.genre))]; // catalog order: Creators' Zone, Enterprise, Rated
     $("#rank-genre").insertAdjacentHTML("beforeend", genres.map((g) => `<option>${esc(g)}</option>`).join(""));
+    const years = [...new Set(GAMES.flatMap((g) => g.years || []))].sort((a, b) => b - a);
+    $("#rank-year").insertAdjacentHTML("beforeend", years.map((y) => `<option value="${y}">${y}</option>`).join(""));
   }
 
   // ---------- editor ----------
@@ -328,7 +332,7 @@
     const x = c.getContext("2d");
     x.fillStyle = "#0e1016"; x.fillRect(0, 0, W, H);
     x.fillStyle = "#ffb020"; x.font = "700 30px system-ui, sans-serif"; x.textBaseline = "alphabetic";
-    x.fillText("G-EIGHT 2026", PAD, 130);
+    x.fillText("G-EIGHT", PAD, 130);
     x.fillStyle = "#eceef4";
     const title = titleText();
     let fs = 76; // shrink a long name until the title fits on one line
@@ -384,7 +388,7 @@
       lines.forEach((ln, k) => x.fillText(ln, px + m, py + S - m - (lines.length - 1 - k) * tf * 1.2));
     }
     x.fillStyle = "#8a91a6"; x.font = "500 26px system-ui, sans-serif";
-    x.fillText("G8est · G-EIGHT 2026 參展遊戲", PAD, H - 80);
+    x.fillText("G8est · G-EIGHT 歷屆參展遊戲", PAD, H - 80);
     return c;
   }
 
@@ -500,6 +504,7 @@
     document.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.goto)));
     $("#rank-search").addEventListener("input", renderBoard);
     $("#rank-genre").addEventListener("change", renderBoard);
+    $("#rank-year").addEventListener("change", renderBoard);
     // segmented switches: ranking view and top-8 layout
     const seg = (sel, attr, get, set) => {
       const sync = () => document.querySelectorAll(`${sel} button`).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset[attr] === get())));

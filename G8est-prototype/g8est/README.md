@@ -13,7 +13,7 @@ Inspired by [my9games.net](https://my9games.net/en) (shareable 3x3 picks) and [s
 ## Prototype limits
 
 - Static site, no backend. Your list lives in `localStorage`, so it only affects the leaderboard in your own browser.
-- `data/games.js` holds the G-EIGHT 2026 exhibitor games (250 titles), read from the public 2026 exhibitor posts on geight.io: Chinese and English titles, developer, booth, the post link (opened from the ranking) and the key visual URL (linked straight from geight.io). Rated (HH-) games are hidden unless "顯示 18+" is ticked. Every game starts at 0 points: there are no shared votes yet.
+- `data/games.js` holds the G-EIGHT exhibitor games of 2022–2026 (708 titles), built by `tools/build_catalog.py` from the public exhibitor posts on geight.io. There is one entry per game: a game shown in several years keeps its newest post (title, developer, booth, key visual, intro) and `years` lists every year it was shown. Posts of the same year stay separate unless their titles match exactly, so an all-ages and an 18+ edition are two entries. Rated games are hidden unless "顯示 18+" is ticked. Every game starts at 0 points: there are no shared votes yet. To refresh it, run `python3 tools/build_catalog.py` (behind a TLS-intercepting proxy, set `SSL_CERT_FILE` to its CA bundle).
 - No cover art yet. Tiles are generated gradients.
 
 ## Run it
@@ -31,7 +31,7 @@ python3 -m http.server 8000
 ## Next steps
 
 1. Backend (Supabase, Cloudflare D1 or similar) so submissions from everyone feed one real leaderboard.
-2. Regenerate `data/games.js` from the geight.io REST API (categories 602 / 609) automatically instead of by hand.
+2. Run `tools/build_catalog.py` on a schedule (for example in the deploy workflow) instead of by hand.
 3. Accounts or at least one-list-per-device protection against vote stuffing.
 4. Period filters (all time, this year) and per-genre leaderboards.
 
@@ -42,4 +42,5 @@ python3 -m http.server 8000
 | `index.html` | Page structure |
 | `styles.css` | Styling |
 | `app.js` | Rankings, editor, sharing, image export |
-| `data/games.js` | G-EIGHT 2026 exhibitor game catalog |
+| `data/games.js` | G-EIGHT 2022–2026 exhibitor game catalog (generated) |
+| `tools/build_catalog.py` | Rebuilds `data/games.js` from geight.io |
