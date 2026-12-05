@@ -2,7 +2,6 @@
   const $ = (s, el = document) => el.querySelector(s);
   const LS_MINE = "g8est.mine";
   const LS_CUSTOM = "g8est.custom";
-  const LS_R18 = "g8est.r18";
   const LS_NAME = "g8est.name";
   const LS_VIEW = "g8est.view";     // ranking view: "list" or "kv" (key-visual grid)
   const LS_LAYOUT = "g8est.layout"; // top-8 layout: "grid" (3x3) or "pyramid" (1-3-5)
@@ -19,7 +18,6 @@
   let custom = load(LS_CUSTOM, []);   // games users added that aren't in the catalog
   let mine = load(LS_MINE, []);       // ordered array of game ids, max 8
   let shared = null;                  // list parsed from a share link, not yet adopted
-  let showRated = load(LS_R18, false); // 18+ (HH booth) games are hidden unless turned on
   let myName = load(LS_NAME, "");
   let centerImg = load(LS_CENTER, "");   // "" = use the 2026 key visual
   let view = load(LS_VIEW, "list");
@@ -45,7 +43,9 @@
     ? `<img src="${esc(g.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />` : ""}</div>`;
   // Secondary line: English title (if different), developer, zone, booth
   const sub = (g) => [g.en, g.dev, g.genre === "Custom" ? "自訂" : g.genre, g.year].filter(Boolean).map(esc).join(" · ");
-  const visible = (g) => showRated || !g.rated || mine.includes(g.id);
+  // Rated (18+) games are hidden by default: they show only when asked for (the 分級遊戲 zone, or a search in the picker)
+  // and when they are already in the player's list.
+  const visible = (g, ask = false) => ask || !g.rated || mine.includes(g.id);
   const matches = (g, ql) => [g.title, g.en, g.dev, g.year].some((v) => v && String(v).toLowerCase().includes(ql));
 
   // ---------- scoring ----------
@@ -88,9 +88,9 @@
     const yr = Number($("#rank-year").value);
     const rows = leaderboard();
     board.top = Math.max(1, rows[0] ? rows[0].points : 1);
-    board.shown = rows.filter((r) => visible(r.g) && (!genre || r.g.genre === genre) && (!yr || (r.g.years || []).includes(yr)) && (!q || matches(r.g, q)));
+    board.shown = rows.filter((r) => visible(r.g, genre === "分級遊戲") && (!genre || r.g.genre === genre) && (!yr || (r.g.years || []).includes(yr)) && (!q || matches(r.g, q)));
     // new filters or view start again at the top; anything else (a changed list) keeps what is loaded
-    const key = [view, q, genre, yr, showRated].join("|");
+    const key = [view, q, genre, yr].join("|");
     if (key !== board.key) { board.key = key; board.count = PAGE; }
     board.count = Math.min(Math.max(board.count, PAGE), board.shown.length);
     $("#board").classList.toggle("kv", view === "kv");
@@ -205,7 +205,7 @@
     const ul = $("#results");
     const ql = q.toLowerCase();
     const current = mine[target];
-    const pool = all().filter(visible);
+    const pool = all().filter((g) => visible(g, !!q));
     // Empty query: browse the whole catalog in booth order
     const found = (q ? pool.filter((g) => matches(g, ql)) : pool).slice(0, q ? 50 : 300);
     let html = found.map((g) => {
@@ -549,16 +549,6 @@
     };
     seg("#view-seg", "view", () => view, (v) => { view = v; store(LS_VIEW, v); renderBoard(); });
     seg("#layout-seg", "layout", () => layout, (v) => { layout = v; store(LS_LAYOUT, v); renderGrid(); });
-    document.querySelectorAll(".r18").forEach((c) => {
-      c.checked = showRated;
-      c.addEventListener("change", () => {
-        showRated = c.checked;
-        document.querySelectorAll(".r18").forEach((o) => (o.checked = showRated));
-        store(LS_R18, showRated);
-        renderBoard();
-        renderResults();
-      });
-    });
     $("#game-search").addEventListener("input", renderResults);
     $("#game-search").addEventListener("keydown", (e) => {
       if (e.key !== "Enter") return;
