@@ -3,6 +3,8 @@
   const LS_MINE = "g8est.mine";
   const LS_CUSTOM = "g8est.custom";
   const LS_R18 = "g8est.r18";
+  const LS_NAME = "g8est.name";
+  const LS_CENTER = "g8est.center"; // the player's own centre image (data URL), replaces 霸姬
   const MAX = 8;
   const CENTER = 4; // grid cell (0-8) that holds 霸姬 instead of a pick
   // 霸姬 artwork, linked by URL for now (Drive: [26_4-09] 2026 霸姬 / Ｑ版霸姬2026.png).
@@ -18,6 +20,8 @@
   let mine = load(LS_MINE, []);       // ordered array of game ids, max 8
   let shared = null;                  // list parsed from a share link, not yet adopted
   let showRated = load(LS_R18, false); // 18+ (HH booth) games are hidden unless turned on
+  let myName = load(LS_NAME, "");
+  let centerImg = load(LS_CENTER, "");   // "" = use 霸姬
 
   const all = () => [...GAMES, ...custom];
   const byId = (id) => all().find((g) => g.id === id);
@@ -94,19 +98,24 @@
         return `<button class="slot empty${next ? " next" : ""}" data-slot="${i}" type="button"
           aria-label="新增遊戲到第 ${mine.length + 1} 格"><span class="n">${i + 1}</span><span class="plus">+</span></button>`;
       }
-      return `<div class="slot filled" data-slot="${i}" role="button" tabindex="0" aria-label="第 ${i + 1} 名：${esc(g.title)}，點擊更換" style="background:${g.img ? `linear-gradient(180deg, rgba(0,0,0,.35), rgba(0,0,0,0) 35%, rgba(0,0,0,0) 55%, rgba(0,0,0,.8)), url('${esc(g.img)}') center / cover, ` : ""}${gradient(g)}">
+      return `<div class="slot filled" data-slot="${i}" role="button" tabindex="0" aria-label="第 ${i + 1} 名：${esc(g.title)}。點擊更換，拖曳調整名次（鍵盤：Alt＋方向鍵）" style="background:${g.img ? `linear-gradient(180deg, rgba(0,0,0,.35), rgba(0,0,0,0) 35%, rgba(0,0,0,0) 55%, rgba(0,0,0,.8)), url('${esc(g.img)}') center / cover, ` : ""}${gradient(g)}">
         <span class="n">${i + 1}</span>
         <div class="ctl">
-          <button data-act="left" data-i="${i}" title="往前移" ${i === 0 ? "disabled" : ""}>◀</button>
-          <button data-act="right" data-i="${i}" title="往後移" ${i === mine.length - 1 ? "disabled" : ""}>▶</button>
           <button data-act="remove" data-i="${i}" title="移除">✕</button>
         </div>
         <span class="t">${esc(g.title)}</span>
       </div>`;
     });
-    cells.splice(CENTER, 0, `<figure class="slot baji" aria-label="霸姬">
-      <img src="${BAJI_IMG}" alt="霸姬" referrerpolicy="no-referrer" onerror="this.remove()" />
-      <figcaption>霸姬</figcaption></figure>`);
+    // Centre: the player's own picture if they uploaded one, else 霸姬
+    cells.splice(CENTER, 0, `<div class="slot baji${centerImg ? " own" : ""}">
+      <label class="center-pick" title="${centerImg ? "更換中間的圖片" : "上傳自己的圖片取代霸姬"}">
+        <img src="${centerImg ? esc(centerImg) : BAJI_IMG}" alt="${centerImg ? "我的圖片" : "霸姬"}" referrerpolicy="no-referrer" onerror="this.remove()" />
+        ${centerImg ? "" : "<span class=\"cap\">霸姬</span>"}
+        <span class="center-hint">${centerImg ? "更換圖片" : "上傳自己的圖片"}</span>
+        <input id="center-file" type="file" accept="image/*" />
+      </label>
+      ${centerImg ? `<button class="center-reset" type="button" title="改回霸姬" aria-label="改回霸姬">✕</button>` : ""}
+    </div>`);
     $("#grid").innerHTML = cells.join("");
     $("#download").disabled = mine.length === 0;
     $("#copy-link").disabled = mine.length === 0;
@@ -156,6 +165,14 @@
     if (target >= 0 && target < mine.length) mine[target] = id; // replace the game in that box
     else if (mine.length < MAX) mine.push(id);
     else return;
+    persist();
+  }
+
+  // Move the game at rank i to rank j; the others shift to make room
+  function moveGame(i, j) {
+    if (i === j || i < 0 || j < 0 || i >= mine.length) return;
+    const [id] = mine.splice(i, 1);
+    mine.splice(j, 0, id);
     persist();
   }
 
@@ -248,25 +265,31 @@
 
   // ---------- image export ----------
   function drawImage(kv = {}) { // kv: game id -> CORS-loaded key visual
-    const S = 400, GAP = 12, PAD = 36, HEAD = 120;
-    const W = PAD * 2 + S * 3 + GAP * 2;
-    const H = HEAD + S * 3 + GAP * 2 + PAD + 24;
+    // 3:4 portrait: 1200 x 1600
+    const W = 1200, H = 1600, S = 360, GAP = 12, PAD = (W - S * 3 - GAP * 2) / 2, HEAD = 290;
     const c = document.createElement("canvas");
     c.width = W; c.height = H;
     const x = c.getContext("2d");
     x.fillStyle = "#0e1016"; x.fillRect(0, 0, W, H);
-    x.fillStyle = "#ffb020"; x.font = "700 22px system-ui, sans-serif"; x.textBaseline = "alphabetic";
-    x.fillText("G-EIGHT 2026", PAD, 56);
-    x.fillStyle = "#eceef4"; x.font = "800 40px system-ui, sans-serif";
-    x.fillText("我的 G-EIGHT 前八名", PAD, 100);
+    x.fillStyle = "#ffb020"; x.font = "700 30px system-ui, sans-serif"; x.textBaseline = "alphabetic";
+    x.fillText("G-EIGHT 2026", PAD, 130);
+    x.fillStyle = "#eceef4";
+    const title = titleText();
+    let fs = 76; // shrink a long name until the title fits on one line
+    do { x.font = `800 ${fs}px system-ui, sans-serif`; } while (x.measureText(title).width > W - PAD * 2 && (fs -= 4) > 28);
+    x.fillText(title, PAD, 225);
     {
       const col = CENTER % 3, row = Math.floor(CENTER / 3);
       const px = PAD + col * (S + GAP), py = HEAD + row * (S + GAP);
       x.fillStyle = "#2a2208"; x.fillRect(px, py, S, S);
-      if (bajiImg.complete && bajiImg.naturalWidth) {
-        const r = Math.min(S / bajiImg.naturalWidth, S / bajiImg.naturalHeight);
-        const w = bajiImg.naturalWidth * r, h = bajiImg.naturalHeight * r;
-        x.drawImage(bajiImg, px + (S - w) / 2, py + (S - h) / 2, w, h);
+      const ci = centerCanvasImg();
+      if (ci && ci.complete && ci.naturalWidth) {
+        // own picture fills the square; 霸姬 is fitted whole
+        const r = (centerImg ? Math.max : Math.min)(S / ci.naturalWidth, S / ci.naturalHeight);
+        const w = ci.naturalWidth * r, h = ci.naturalHeight * r;
+        x.save(); x.beginPath(); x.rect(px, py, S, S); x.clip();
+        x.drawImage(ci, px + (S - w) / 2, py + (S - h) / 2, w, h);
+        x.restore();
       } else {
         x.fillStyle = "#ffb020"; x.font = "800 64px system-ui, sans-serif"; x.textAlign = "center";
         x.fillText("霸姬", px + S / 2, py + S / 2 + 22); x.textAlign = "start";
@@ -304,8 +327,8 @@
       const lines = wrap(x, g.title, S - 36).slice(-3);
       lines.forEach((ln, k) => x.fillText(ln, px + 18, py + S - 22 - (lines.length - 1 - k) * 36));
     }
-    x.fillStyle = "#8a91a6"; x.font = "500 20px system-ui, sans-serif";
-    x.fillText("G8est", PAD, H - 20);
+    x.fillStyle = "#8a91a6"; x.font = "500 26px system-ui, sans-serif";
+    x.fillText("G8est · G-EIGHT 2026 參展遊戲", PAD, H - 80);
     return c;
   }
 
@@ -327,6 +350,33 @@
   const bajiImg = new Image();
   bajiImg.crossOrigin = "anonymous";
   bajiImg.src = BAJI_IMG;
+  let ownImg = null; // decoded copy of the uploaded centre picture
+  function centerCanvasImg() {
+    if (!centerImg) return bajiImg;
+    if (!ownImg || ownImg.src !== centerImg) { ownImg = new Image(); ownImg.src = centerImg; }
+    return ownImg;
+  }
+  const titleText = () => `${myName.trim() || "我"}的G8 est`;
+
+  // Shrink an uploaded picture so it fits in localStorage (longest side 800px)
+  async function readCenterFile(file) {
+    if (!file || !file.type.startsWith("image/")) return say("請選擇圖片檔。");
+    try {
+      const url = URL.createObjectURL(file);
+      const im = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = url; });
+      const r = Math.min(1, 800 / Math.max(im.naturalWidth, im.naturalHeight));
+      const c = document.createElement("canvas");
+      c.width = Math.round(im.naturalWidth * r); c.height = Math.round(im.naturalHeight * r);
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      let data = c.toDataURL("image/webp", 0.85);
+      if (!data.startsWith("data:image/webp")) data = c.toDataURL("image/jpeg", 0.85); // Safari can't encode WebP
+      centerImg = data;
+      store(LS_CENTER, centerImg);
+      try { if (localStorage.getItem(LS_CENTER) === null) say("圖片已換上，但瀏覽器無法記住它。"); } catch { /* no storage */ }
+      renderGrid();
+    } catch { say("無法讀取這張圖片。"); }
+  }
 
   // Key visuals for the share image, loaded with CORS (geight.io sends Access-Control-Allow-Origin).
   // A game whose image fails or takes too long keeps its coloured tile.
@@ -348,6 +398,8 @@
   async function download() {
     say("產生圖片中…");
     const kv = {};
+    const ci = centerCanvasImg();
+    if (ci && !ci.complete) await new Promise((ok) => { ci.onload = ci.onerror = ok; setTimeout(ok, 5000); });
     await Promise.all(mine.map(async (id) => {
       const g = byId(id);
       if (g && g.img) { const im = await loadCors(g.img); if (im) kv[id] = im; }
@@ -358,7 +410,7 @@
       if (!blob) return say("無法產生圖片。");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = "my-top-8-games.png";
+      a.download = "g8est.png";
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     }, "image/png");
@@ -413,27 +465,95 @@
     $("#picker").addEventListener("click", (e) => { if (e.target === e.currentTarget) closePicker(); });
 
     $("#grid").addEventListener("keydown", (e) => {
-      if ((e.key === "Enter" || e.key === " ") && e.target.matches(".slot.filled")) {
+      if (!e.target.matches(".slot.filled")) return;
+      const i = +e.target.dataset.slot;
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPicker(i); return; }
+      // Alt + arrow keys move a game up or down the ranking
+      const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+      if (e.altKey && step) {
         e.preventDefault();
-        openPicker(+e.target.dataset.slot);
+        const j = i + step;
+        if (j < 0 || j >= mine.length) return;
+        moveGame(i, j);
+        $(`#grid .slot.filled[data-slot="${j}"]`)?.focus();
       }
     });
 
+    // Drag a filled box onto another box to change its rank (pointer events: mouse, pen and touch)
+    let drag = null, justDragged = false;
+    const endDrag = () => {
+      if (!drag) return;
+      drag.ghost?.remove();
+      drag.el.classList.remove("dragging");
+      document.querySelectorAll("#grid .drop").forEach((d) => d.classList.remove("drop"));
+      drag = null;
+    };
+    const dropTarget = (x, y) => {
+      const t = document.elementFromPoint(x, y)?.closest("#grid [data-slot]");
+      return t && t !== drag.el ? t : null;
+    };
+    $("#grid").addEventListener("pointerdown", (e) => {
+      const el = e.target.closest(".slot.filled");
+      if (!el || e.target.closest("button") || e.button > 0) return;
+      drag = { el, i: +el.dataset.slot, x0: e.clientX, y0: e.clientY, on: false };
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      if (!drag.on) {
+        if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 8) return;
+        drag.on = true;
+        const r = drag.el.getBoundingClientRect();
+        drag.dx = drag.x0 - r.left; drag.dy = drag.y0 - r.top;
+        drag.ghost = drag.el.cloneNode(true);
+        drag.ghost.classList.add("ghost");
+        Object.assign(drag.ghost.style, { width: r.width + "px", height: r.height + "px" });
+        document.body.append(drag.ghost);
+        drag.el.classList.add("dragging");
+      }
+      e.preventDefault();
+      drag.ghost.style.transform = `translate(${e.clientX - drag.dx}px, ${e.clientY - drag.dy}px) rotate(-3deg)`;
+      const t = dropTarget(e.clientX, e.clientY);
+      document.querySelectorAll("#grid .drop").forEach((d) => d !== t && d.classList.remove("drop"));
+      t?.classList.add("drop");
+    });
+    window.addEventListener("pointerup", (e) => {
+      if (!drag) return;
+      if (drag.on) {
+        const t = dropTarget(e.clientX, e.clientY);
+        const from = drag.i;
+        endDrag();
+        justDragged = true; setTimeout(() => (justDragged = false), 0); // swallow the click that follows
+        if (t) moveGame(from, Math.min(+t.dataset.slot, mine.length - 1));
+      } else drag = null;
+    });
+    window.addEventListener("pointercancel", endDrag);
+
+    $("#grid").addEventListener("change", (e) => {
+      if (e.target.id === "center-file") readCenterFile(e.target.files[0]);
+    });
+
+    $("#name").value = myName;
+    // Size the name field to its text (or placeholder) using a hidden mirror with the same font
+    const mirror = document.createElement("span");
+    mirror.className = "name-mirror";
+    $("#name").after(mirror);
+    const fitName = () => {
+      mirror.textContent = $("#name").value || $("#name").placeholder;
+      $("#name").style.width = mirror.offsetWidth + 12 + "px";
+    };
+    fitName();
+    $("#name").addEventListener("input", () => { myName = $("#name").value; store(LS_NAME, myName); fitName(); });
+
     $("#grid").addEventListener("click", (e) => {
+      if (justDragged) return;
+      if (e.target.closest(".center-reset")) { centerImg = ""; store(LS_CENTER, ""); renderGrid(); return; }
       const b = e.target.closest("button[data-act]");
       if (!b) {
         const slot = e.target.closest("[data-slot]");
         if (slot && !slot.disabled) openPicker(+slot.dataset.slot);
         return;
       }
-      const i = +b.dataset.i;
-      if (b.dataset.act === "remove") mine.splice(i, 1);
-      else {
-        const j = b.dataset.act === "left" ? i - 1 : i + 1;
-        if (j < 0 || j >= mine.length) return;
-        [mine[i], mine[j]] = [mine[j], mine[i]];
-      }
-      persist();
+      if (b.dataset.act === "remove") { mine.splice(+b.dataset.i, 1); persist(); }
     });
 
     $("#download").addEventListener("click", download);
