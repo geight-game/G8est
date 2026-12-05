@@ -309,7 +309,7 @@
     const boxes = [];
     if (layout === "pyramid") {
       // three box sizes, widest rows nearly edge to edge, filling the 3:4 height
-      const rows = [[440, ["c"]], [376, [0, 1, 2]], [220, [3, 4, 5, 6, 7]]];
+      const rows = [[460, ["c"]], [310, [0, 1, 2]], [220, [3, 4, 5, 6, 7]]];
       let y = HEAD + 20;
       for (const [S, ids] of rows) {
         const rowW = ids.length * S + (ids.length - 1) * GAP;
