@@ -105,6 +105,16 @@ jobs:
           exit 1
           EOS
 
+      # 在 index.html 的 CSS / JS 網址後面加上 ?v=<commit>，每次部署網址都不同，
+      # 瀏覽器就不會繼續用快取裡的舊版 app.js / games.js（只改這次 checkout 的副本，不動 repo）
+      - name: Stamp asset versions
+        run: |
+          v="${GITHUB_SHA::7}"
+          sed -i -E "s#(href|src)=\"(styles\.css|app\.js|data/games\.js)\"#\1=\"\2?v=$v\"#g" "$SRC/index.html"
+          n=$(grep -cE '\?v=' "$SRC/index.html" || true)
+          echo "加上版本號的檔案數：$n"
+          [ "$n" -ge 3 ] || { echo "::error::index.html 的 CSS/JS 網址沒有全部加上版本號"; exit 1; }
+
       - name: Upload site with rsync
         timeout-minutes: 8
         run: |
