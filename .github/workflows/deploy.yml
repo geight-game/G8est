@@ -121,6 +121,7 @@ jobs:
           rsync -az --delete --delay-updates \
             --exclude '.DS_Store' \
             --exclude 'README.md' \
+            --exclude 'tools/' \
             --exclude '.htaccess' \
             --exclude '.well-known/' \
             -e "ssh -p 18765 -o BatchMode=yes -o ConnectTimeout=20" \
@@ -133,4 +134,12 @@ jobs:
           echo "$SITE_URL 回應 HTTP $code"
           if [ "$code" != "200" ]; then
             echo "::warning::網站回應不是 200（可能是 DNS／SSL 還沒設好，或 SiteGround 快取尚未更新）"
+          fi
+          # Steam 連結：200 = 已設定；503 = 伺服器上還沒有 g8est-private/config.php
+          code=$(curl -s -o /tmp/me.json -w '%{http_code}' "$SITE_URL/api/steam/me.php" || true)
+          echo "Steam API 回應 HTTP $code：$(head -c 200 /tmp/me.json)"
+          if [ "$code" = "503" ]; then
+            echo "::warning::Steam 連結還沒設定：請在伺服器建立 g8est-private/config.php（見 deploy/g8est-private/config.example.php）"
+          elif [ "$code" != "200" ]; then
+            echo "::warning::/api/steam/me.php 沒有正常回應，請確認主機有執行 PHP"
           fi
