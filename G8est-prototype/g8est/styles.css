@@ -174,12 +174,19 @@ footer a:hover { color: var(--text); text-decoration: underline; }
 
 /* name heading: "<name>的G8 est" */
 .name-title { display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap; gap: 2px; }
+.name-title { align-items: center; }
+/* looks like a field: tinted box, border, pencil, brighter on hover / focus */
 .name-title input {
-  font: inherit; color: var(--accent); background: transparent; border: 0; border-bottom: 2px dashed var(--line);
-  text-align: center; padding: 0 4px; min-width: 2em; max-width: 100%;
+  font: inherit; color: var(--accent); background: rgba(255, 176, 32, .08);
+  border: 1.5px solid #5a4710; border-radius: 10px; cursor: text;
+  text-align: center; padding: 2px 10px; min-width: 2em; max-width: 100%;
+  transition: border-color .15s, box-shadow .15s, background .15s;
 }
-.name-title input::placeholder { color: var(--muted); opacity: .7; }
-.name-title input:focus { outline: none; border-bottom-color: var(--accent); }
+.name-title input::placeholder { color: var(--accent); opacity: .55; }
+.name-title input:hover { border-color: var(--accent); }
+.name-title input:focus { outline: none; border-color: var(--accent); background: rgba(255, 176, 32, .14); box-shadow: 0 0 0 3px rgba(255, 176, 32, .25); }
+.name-edit { font-size: .55em; color: var(--accent); cursor: text; margin: 0 6px 0 -2px; opacity: .8; }
+.name-edit:hover { opacity: 1; }
 
 /* drag to reorder */
 .slot.filled { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }

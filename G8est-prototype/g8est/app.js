@@ -527,10 +527,13 @@
     statusTimer = setTimeout(() => (el.textContent = ""), 3000);
   }
 
+  let fitName = () => {};
+
   function showTab(name) {
     document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("is-active", b.dataset.tab === name));
     document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("is-active", p.id === name));
     window.scrollTo({ top: 0 });
+    if (name === "editor") fitName(); // a hidden field measures 0 wide, so size it once it shows
   }
 
   function bind() {
@@ -648,11 +651,12 @@
     const mirror = document.createElement("span");
     mirror.className = "name-mirror";
     $("#name").after(mirror);
-    const fitName = () => {
+    fitName = () => {
       mirror.textContent = $("#name").value || $("#name").placeholder;
-      $("#name").style.width = mirror.offsetWidth + 12 + "px";
+      $("#name").style.width = mirror.offsetWidth + 26 + "px"; // + padding and border
     };
     fitName();
+    if (document.fonts) document.fonts.ready.then(fitName);
     $("#name").addEventListener("input", () => { myName = $("#name").value; store(LS_NAME, myName); fitName(); });
 
     $("#grid").addEventListener("click", (e) => {
