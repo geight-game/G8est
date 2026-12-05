@@ -121,6 +121,7 @@ jobs:
           rsync -az --delete --delay-updates \
             --exclude '.DS_Store' \
             --exclude 'README.md' \
+            --exclude 'tools/' \
             --exclude '.htaccess' \
             --exclude '.well-known/' \
             -e "ssh -p 18765 -o BatchMode=yes -o ConnectTimeout=20" \
