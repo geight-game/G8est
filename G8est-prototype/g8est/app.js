@@ -549,20 +549,15 @@
   }
 
   // ---------- share to social media ----------
-  function shareText() {
-    const names = mine.map(byId).filter(Boolean).map((g) => g.title);
-    const top = names.slice(0, 3).join("、") + (names.length > 3 ? "…" : "");
-    return `${titleText()}：${top}\n你最愛的 G-EIGHT 遊戲是哪款？ #G8est #GEIGHT`;
-  }
-  // Share the image itself. The networks' web share links only take a link and text, so:
+  // Share the image only, no text or link. The networks' web share links can't carry an image, so:
   // on a phone the system share sheet hands the image to the chosen app;
-  // on a computer the image is downloaded and the network's post page opens, with the caption copied.
+  // on a computer the image is downloaded and the network opens, ready for a new post.
   const NETWORKS = {
-    facebook: ["Facebook", () => "https://www.facebook.com/"],
-    x: ["X", (t) => `https://x.com/intent/post?text=${encodeURIComponent(t)}`],
-    line: ["LINE", (t) => `https://line.me/R/share?text=${encodeURIComponent(t)}`],
-    threads: ["Threads", (t) => `https://www.threads.net/intent/post?text=${encodeURIComponent(t)}`],
-    instagram: ["Instagram", () => "https://www.instagram.com/"],
+    facebook: ["Facebook", "https://www.facebook.com/"],
+    x: ["X", "https://x.com/compose/post"],
+    line: ["LINE", null], // no web version to post from
+    threads: ["Threads", "https://www.threads.net/"],
+    instagram: ["Instagram", "https://www.instagram.com/"],
   };
   const canShareFiles = () => matchMedia("(pointer: coarse)").matches && !!navigator.canShare &&
     navigator.canShare({ files: [new File([""], "t.jpg", { type: "image/jpeg" })] });
@@ -570,20 +565,16 @@
   async function shareTo(where) {
     if (!mine.length) return say("先選幾款遊戲再分享。");
     const [name, page] = NETWORKS[where];
-    const text = shareText();
-    // clipboard and new tab while the click still counts as a user action
-    const copied = navigator.clipboard ? navigator.clipboard.writeText(text).then(() => true, () => false) : Promise.resolve(false);
     const mobile = canShareFiles();
-    const tab = mobile ? null : window.open(page(text), "_blank");
+    // open the tab while the click still counts as a user action
+    const tab = !mobile && page ? window.open(page, "_blank") : null;
     if (tab) tab.opener = null;
     say("產生圖片中…");
     const blob = await makeBlob();
     if (!blob) return say("無法產生圖片。");
     if (mobile) {
-      try {
-        await navigator.share({ files: [new File([blob], "g8est.jpg", { type: "image/jpeg" })], text });
-        say((await copied) ? `說明文字已複製，可在 ${name} 貼上。` : "", 6000);
-      } catch (e) { if (e.name !== "AbortError") say("無法分享，請改用下載圖片。"); }
+      try { await navigator.share({ files: [new File([blob], "g8est.jpg", { type: "image/jpeg" })] }); say(""); }
+      catch (e) { if (e.name !== "AbortError") say("無法分享，請改用下載圖片。"); }
       return;
     }
     const a = document.createElement("a");
@@ -591,7 +582,7 @@
     a.download = "g8est.jpg";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    say(`圖片已下載${(await copied) ? "、說明文字已複製" : ""}，在 ${name} 貼文或傳訊時附上這張圖${tab ? "" : `（請自行開啟 ${name}）`}。`, 9000);
+    say(`圖片已下載，在 ${name} 貼文或傳訊時附上這張圖${tab ? "" : `（請自行開啟 ${name}）`}。`, 9000);
   }
 
   // ---------- misc UI ----------
