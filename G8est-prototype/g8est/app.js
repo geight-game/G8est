@@ -545,8 +545,7 @@
     const top = names.slice(0, 3).join("、") + (names.length > 3 ? "…" : "");
     return `${titleText()}：${top}\n你最愛的 G-EIGHT 遊戲是哪款？ #G8est #GEIGHT`;
   }
-  // Facebook, X, LINE and Threads share the list link; the link preview shows the site's thumbnail
-  // (og:image in index.html). Instagram takes no links, so it gets the picture instead.
+  // Facebook, X, LINE and Threads share the list link. Instagram takes no links, so it gets the picture instead.
   const SHARE = {
     facebook: (u) => `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(u)}`,
     x: (u, t) => `https://x.com/intent/post?text=${encodeURIComponent(t)}&url=${encodeURIComponent(u)}`,
