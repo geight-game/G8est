@@ -517,7 +517,22 @@
     }));
     let canvas = drawImage(kv);
     try { canvas.toDataURL(); } catch { canvas = drawImage(); } // a tainted canvas can't be exported
-    return new Promise((ok) => canvas.toBlob(ok, "image/png"));
+    // JPEG, at the best quality that keeps the file at or under 1 MB (smaller size only as a last resort)
+    const MAX = 1024 * 1024;
+    const jpeg = (cv, q) => new Promise((ok) => cv.toBlob(ok, "image/jpeg", q));
+    let blob = null;
+    for (const q of [0.92, 0.85, 0.78, 0.7, 0.6, 0.5]) {
+      blob = await jpeg(canvas, q);
+      if (!blob || blob.size <= MAX) return blob;
+    }
+    for (const r of [0.85, 0.7, 0.55]) {
+      const small = document.createElement("canvas");
+      small.width = Math.round(canvas.width * r); small.height = Math.round(canvas.height * r);
+      small.getContext("2d").drawImage(canvas, 0, 0, small.width, small.height);
+      blob = await jpeg(small, 0.8);
+      if (!blob || blob.size <= MAX) return blob;
+    }
+    return blob;
   }
 
   async function download() {
@@ -527,7 +542,7 @@
       if (!blob) return say("無法產生圖片。");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = "g8est.png";
+      a.download = "g8est.jpg";
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     }
@@ -539,36 +554,53 @@
     const top = names.slice(0, 3).join("、") + (names.length > 3 ? "…" : "");
     return `${titleText()}：${top}\n你最愛的 G-EIGHT 遊戲是哪款？ #G8est #GEIGHT`;
   }
-  const SHARE = {
-    facebook: (u) => `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(u)}`,
-    x: (u, t) => `https://x.com/intent/post?text=${encodeURIComponent(t)}&url=${encodeURIComponent(u)}`,
-    line: (u, t) => `https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(u)}&text=${encodeURIComponent(t)}`,
-    threads: (u, t) => `https://www.threads.net/intent/post?text=${encodeURIComponent(t + "\n" + u)}`,
+  // Share the image itself. The networks' web share links only take a link and text, so:
+  // on a phone the system share sheet hands the image to the chosen app;
+  // on a computer the image is downloaded and the network's post page opens, with the caption copied.
+  const NETWORKS = {
+    facebook: ["Facebook", () => "https://www.facebook.com/"],
+    x: ["X", (t) => `https://x.com/intent/post?text=${encodeURIComponent(t)}`],
+    line: ["LINE", (t) => `https://line.me/R/share?text=${encodeURIComponent(t)}`],
+    threads: ["Threads", (t) => `https://www.threads.net/intent/post?text=${encodeURIComponent(t)}`],
+    instagram: ["Instagram", () => "https://www.instagram.com/"],
   };
+  const canShareFiles = () => matchMedia("(pointer: coarse)").matches && !!navigator.canShare &&
+    navigator.canShare({ files: [new File([""], "t.jpg", { type: "image/jpeg" })] });
+
   async function shareTo(where) {
     if (!mine.length) return say("先選幾款遊戲再分享。");
-    const url = shareUrl(), text = shareText();
-    if (where !== "native") {
-      window.open(SHARE[where](url, text), "_blank", "noopener,width=640,height=640");
-      return;
-    }
+    const [name, page] = NETWORKS[where];
+    const text = shareText();
+    // clipboard and new tab while the click still counts as a user action
+    const copied = navigator.clipboard ? navigator.clipboard.writeText(text).then(() => true, () => false) : Promise.resolve(false);
+    const mobile = canShareFiles();
+    const tab = mobile ? null : window.open(page(text), "_blank");
+    if (tab) tab.opener = null;
     say("產生圖片中…");
     const blob = await makeBlob();
-    const file = blob && new File([blob], "g8est.png", { type: "image/png" });
-    try {
-      if (file && navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], text, url });
-      else await navigator.share({ text, url });
-      say("");
-    } catch (e) { if (e.name !== "AbortError") say("無法分享，請改用下載圖片。"); }
+    if (!blob) return say("無法產生圖片。");
+    if (mobile) {
+      try {
+        await navigator.share({ files: [new File([blob], "g8est.jpg", { type: "image/jpeg" })], text });
+        say((await copied) ? `說明文字已複製，可在 ${name} 貼上。` : "", 6000);
+      } catch (e) { if (e.name !== "AbortError") say("無法分享，請改用下載圖片。"); }
+      return;
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "g8est.jpg";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    say(`圖片已下載${(await copied) ? "、說明文字已複製" : ""}，在 ${name} 貼文或傳訊時附上這張圖${tab ? "" : `（請自行開啟 ${name}）`}。`, 9000);
   }
 
   // ---------- misc UI ----------
   let statusTimer;
-  function say(msg) {
+  function say(msg, ms = 3000) {
     const el = $("#status");
     el.textContent = msg;
     clearTimeout(statusTimer);
-    statusTimer = setTimeout(() => (el.textContent = ""), 3000);
+    statusTimer = setTimeout(() => (el.textContent = ""), ms);
   }
 
   let fitName = () => {};
@@ -706,7 +738,6 @@
     });
 
     $("#download").addEventListener("click", download);
-    $("#share-row [data-share=native]").hidden = !navigator.share;
     document.querySelectorAll("#share-row [data-share]").forEach((b) => b.addEventListener("click", () => shareTo(b.dataset.share)));
     $("#clear").addEventListener("click", () => { mine = []; persist(); });
     $("#copy-link").addEventListener("click", async () => {
