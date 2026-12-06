@@ -20,7 +20,7 @@
   let shared = null;                  // list parsed from a share link, not yet adopted
   let myName = load(LS_NAME, "");
   let centerImg = load(LS_CENTER, "");   // "" = use the 2026 key visual
-  let view = load(LS_VIEW, "list");
+  let view = load(LS_VIEW, "kv");
   let layout = load(LS_LAYOUT, "grid");
 
   const all = () => [...GAMES, ...custom];
@@ -48,37 +48,26 @@
   const visible = (g, ask = false) => ask || !g.rated || mine.includes(g.id);
   const matches = (g, ql) => [g.title, g.en, g.dev, g.year].some((v) => v && String(v).toLowerCase().includes(ql));
 
-  // ---------- scoring ----------
-  function leaderboard() {
-    const rows = all().map((g) => ({ g, points: g.seed, lists: Math.round(g.seed / 4.5), inMine: false }));
-    const map = new Map(rows.map((r) => [r.g.id, r]));
-    mine.forEach((id, i) => {
-      const r = map.get(id);
-      if (r) { r.points += MAX - i; r.lists += 1; r.inMine = true; }
-    });
-    rows.sort((a, b) => b.points - a.points); // ties keep catalog order: newest year first, then booth
-    rows.forEach((r, i) => (r.rank = i + 1));
-    return rows;
+  // ---------- game list ----------
+  // Catalog order (newest year first, then booth), no ranking or scores; games in my list are marked.
+  function gameRows() {
+    return all().map((g) => ({ g, inMine: mine.includes(g.id) }));
   }
 
-  // ---------- rankings view ----------
   // Rows are added in pages as the visitor scrolls (see #board-more), so 700+ games don't render at once.
   const PAGE = 30;
-  const board = { shown: [], top: 1, count: 0, key: "" };
+  const board = { shown: [], count: 0, key: "" };
 
   function rowItem(r) {
     return `
         <li class="row${r.inMine ? " mine" : ""}">
-          <div class="rk">${r.rank}</div>
           ${r.g.url ? `<a class="cover-link" href="${esc(r.g.url)}" target="_blank" rel="noopener" aria-label="${esc(r.g.title)} 官網頁面">${cover(r.g)}</a>` : cover(r.g)}
           <div class="meta">
             ${r.g.url
               ? `<a class="title" href="${esc(r.g.url)}" target="_blank" rel="noopener" title="到 G-EIGHT 官網看《${esc(r.g.title)}》">${esc(r.g.title)} <span class="ext">↗</span></a>`
               : `<b title="${esc(r.g.title)}">${esc(r.g.title)}</b>`}
             <small>${sub(r.g)}${r.inMine ? " · 在你的清單" : ""}</small>
-            <div class="bar"><i style="width:${r.points ? Math.max(2, (r.points / board.top) * 100) : 0}%"></i></div>
           </div>
-          <div class="score"><b>${r.points}</b><small>${r.lists} 份清單</small></div>
         </li>`;
   }
 
@@ -86,8 +75,7 @@
     const q = $("#rank-search").value.trim().toLowerCase();
     const genre = $("#rank-genre").value;
     const yr = Number($("#rank-year").value);
-    const rows = leaderboard();
-    board.top = Math.max(1, rows[0] ? rows[0].points : 1);
+    const rows = gameRows();
     board.shown = rows.filter((r) => visible(r.g, genre === "分級遊戲") && (!genre || r.g.genre === genre) && (!yr || (r.g.years || []).includes(yr)) && (!q || matches(r.g, q)));
     // new filters or view start again at the top; anything else (a changed list) keeps what is loaded
     const key = [view, q, genre, yr].join("|");
@@ -125,7 +113,7 @@
     more.querySelector("button").addEventListener("click", loadMoreBoard);
   }
 
-  // Key-visual card for the ranking grid; the overlay with exhibitor info shows on hover / keyboard focus
+  // Key-visual card for the game list; the overlay with exhibitor info shows on hover / keyboard focus
   function kvCard(r) {
     const g = r.g;
     const facts = [
@@ -137,8 +125,7 @@
     const inner = `
       <div class="kv-img" style="background:${gradient(g)}"><span class="ini">${esc(initials(g.title))}</span>${g.img
         ? `<img src="${esc(g.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />` : ""}</div>
-      <span class="kv-rank">${r.rank}</span>
-      <div class="kv-foot"><b>${esc(g.title)}</b><span class="kv-pts">${r.points} 分</span></div>
+      <div class="kv-foot"><b>${esc(g.title)}</b></div>
       <div class="kv-info">
         <b>${esc(g.title)}</b>${g.en ? `<small>${esc(g.en)}</small>` : ""}
         <dl>${facts}</dl>
@@ -146,7 +133,7 @@
         ${g.url ? `<span class="go">前往官網 ↗</span>` : ""}
       </div>`;
     return `<li class="kv-card${r.inMine ? " mine" : ""}">${g.url
-      ? `<a href="${esc(g.url)}" target="_blank" rel="noopener" aria-label="第 ${r.rank} 名 ${esc(g.title)}，到 G-EIGHT 官網">${inner}</a>`
+      ? `<a href="${esc(g.url)}" target="_blank" rel="noopener" aria-label="${esc(g.title)}，到 G-EIGHT 官網">${inner}</a>`
       : `<div tabindex="0">${inner}</div>`}</li>`;
   }
 
@@ -463,7 +450,7 @@
     if (!ownImg || ownImg.src !== centerImg) { ownImg = new Image(); ownImg.src = centerImg; }
     return ownImg;
   }
-  const titleText = () => `${myName.trim() || "我"}的G8 est`;
+  const titleText = () => `${myName.trim() || "我"}的G8est`;
 
   // Shrink an uploaded picture so it fits in localStorage (longest side 800px)
   async function readCenterFile(file) {

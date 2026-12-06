@@ -29,7 +29,8 @@ body {
   padding: 14px 20px; border-bottom: 1px solid var(--line);
   position: sticky; top: 0; background: rgba(246, 248, 249, .86); backdrop-filter: blur(8px); z-index: 5;
 }
-.logo { font-weight: 800; font-size: 22px; color: var(--text); text-decoration: none; letter-spacing: .5px; }
+.logo { display: flex; align-items: center; text-decoration: none; }
+.logo img { height: 30px; width: auto; display: block; }
 .logo span { color: var(--accent); }
 nav { display: flex; gap: 6px; }
 .tab {
@@ -82,12 +83,10 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 
 .board { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .row {
-  display: grid; grid-template-columns: 38px 52px 1fr auto; gap: 12px; align-items: center;
+  display: grid; grid-template-columns: 52px 1fr; gap: 12px; align-items: center;
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 14px 8px 10px;
 }
 .row.mine { border-color: var(--accent); }
-.rk { text-align: center; font-weight: 800; color: var(--muted); font-size: 18px; }
-.row:nth-child(-n+3) .rk { color: #b8923a; }
 .cover { position: relative; overflow: hidden; width: 52px; height: 52px; border-radius: 10px; display: grid; place-items: center; font-weight: 800; color: rgba(255,255,255,.92); font-size: 18px; flex: none; }
 .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .cover-link { display: block; border-radius: 10px; }
@@ -102,11 +101,6 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 .meta small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meta b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meta small { color: var(--muted); }
-.bar { height: 5px; border-radius: 3px; background: var(--line); margin-top: 6px; overflow: hidden; }
-.bar i { display: block; height: 100%; background: var(--accent); }
-.score { text-align: right; font-variant-numeric: tabular-nums; }
-.score b { display: block; }
-.score small { color: var(--muted); }
 .empty { color: var(--muted); text-align: center; padding: 30px 0; }
 .note { color: var(--muted); font-size: 13px; text-align: center; margin-top: 18px; }
 
@@ -174,11 +168,11 @@ footer a { color: var(--muted); text-decoration: none; }
 footer a:hover { color: var(--text); text-decoration: underline; }
 
 @media (max-width: 520px) {
-  .row { grid-template-columns: 30px 44px 1fr auto; gap: 8px; }
+  .row { grid-template-columns: 44px 1fr; gap: 8px; }
   .cover { width: 44px; height: 44px; }
 }
 
-/* name heading: "<name>的G8 est" */
+/* name heading: "<name>的G8est" */
 .name-title { display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap; gap: 2px; }
 .name-title { align-items: center; }
 /* looks like a field: tinted box, border, pencil, brighter on hover / focus */
@@ -240,14 +234,8 @@ footer a:hover { color: var(--text); text-decoration: underline; }
 .kv-img { position: relative; aspect-ratio: 16 / 9; display: grid; place-items: center; }
 .kv-img .ini { font-weight: 800; font-size: 28px; color: rgba(255,255,255,.9); }
 .kv-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.kv-rank {
-  position: absolute; top: 8px; left: 8px; min-width: 34px; height: 34px; padding: 0 8px; border-radius: 999px;
-  display: grid; place-items: center; font-weight: 800; background: rgba(0,0,0,.65); color: #fff;
-}
-.kv-card:nth-child(-n+3) .kv-rank { background: var(--gold); color: var(--gold-ink); }
 .kv-foot { display: flex; align-items: baseline; gap: 8px; padding: 10px 12px; }
 .kv-foot b { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.kv-pts { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .kv-info {
   position: absolute; inset: 0; padding: 14px; overflow: hidden;
   background: rgba(255, 255, 255, .97); color: var(--text); display: flex; flex-direction: column; gap: 6px;
