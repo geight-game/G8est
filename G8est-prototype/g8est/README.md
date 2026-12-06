@@ -1,12 +1,12 @@
 # G8est
 
-A site where people browse the G-EIGHT exhibitor games and pick their eight favourites (the G-EIGHT 2026 key visual fills the centre, or a picture the player uploads) to share as an image.
+A ranking site where people pick their eight favourite games (the G-EIGHT 2026 key visual fills the centre, or a picture the player uploads) and share them as an image.
 
 Inspired by [my9games.net](https://my9games.net/en) (shareable 3x3 picks) and [stash.games](https://stash.games/) (big game database).
 
 ## How it works
 
-- **Game list (遊戲列表)**: every game in catalog order (newest year first, then booth), as key-visual cards or a list. There is no ranking and no score.
+- **Game list (遊戲列表)**: every game in catalog order (newest year first, then booth). There is no ranking and no score.
 - **My Top 8**: click a box to pick a game from the popup, reorder with the arrows. Games not in the catalog can be added on the spot.
 - **Share**: download the picture as a JPEG of at most 1 MB, or copy a link that carries your list in the URL hash (no server needed).
 
@@ -41,6 +41,6 @@ python3 -m http.server 8000
 | --- | --- |
 | `index.html` | Page structure |
 | `styles.css` | Styling |
-| `app.js` | Rankings, editor, sharing, image export |
+| `app.js` | Game list, editor, sharing, image export |
 | `data/games.js` | G-EIGHT 2022–2026 exhibitor game catalog (generated) |
 | `tools/build_catalog.py` | Rebuilds `data/games.js` from geight.io |

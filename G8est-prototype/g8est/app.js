@@ -20,7 +20,7 @@
   let shared = null;                  // list parsed from a share link, not yet adopted
   let myName = load(LS_NAME, "");
   let centerImg = load(LS_CENTER, "");   // "" = use the 2026 key visual
-  let view = load(LS_VIEW, "kv");
+  let view = load(LS_VIEW, "list");
   let layout = load(LS_LAYOUT, "grid");
 
   const all = () => [...GAMES, ...custom];
@@ -49,12 +49,11 @@
   const matches = (g, ql) => [g.title, g.en, g.dev, g.year].some((v) => v && String(v).toLowerCase().includes(ql));
 
   // ---------- game list ----------
-  // Catalog order (newest year first, then booth); games in my list are marked.
+  // Catalog order (newest year first, then booth), no ranking or scores; games in my list are marked.
   function gameRows() {
     return all().map((g) => ({ g, inMine: mine.includes(g.id) }));
   }
 
-  // ---------- rankings view ----------
   // Rows are added in pages as the visitor scrolls (see #board-more), so 700+ games don't render at once.
   const PAGE = 30;
   const board = { shown: [], count: 0, key: "" };
@@ -114,7 +113,7 @@
     more.querySelector("button").addEventListener("click", loadMoreBoard);
   }
 
-  // Key-visual card for the ranking grid; the overlay with exhibitor info shows on hover / keyboard focus
+  // Key-visual card for the game list; the overlay with exhibitor info shows on hover / keyboard focus
   function kvCard(r) {
     const g = r.g;
     const facts = [
@@ -451,7 +450,7 @@
     if (!ownImg || ownImg.src !== centerImg) { ownImg = new Image(); ownImg.src = centerImg; }
     return ownImg;
   }
-  const titleText = () => `${myName.trim() || "我"}的G8est`;
+  const titleText = () => `${myName.trim() || "我"}的G8 est`;
 
   // Shrink an uploaded picture so it fits in localStorage (longest side 800px)
   async function readCenterFile(file) {
@@ -510,19 +509,19 @@
     let canvas = drawImage(kv);
     try { canvas.toDataURL(); } catch { canvas = drawImage(); } // a tainted canvas can't be exported
     // JPEG, at the best quality that keeps the file at or under 1 MB (smaller size only as a last resort)
-    const MAX_BYTES = 1024 * 1024;
+    const MAX = 1024 * 1024;
     const jpeg = (cv, q) => new Promise((ok) => cv.toBlob(ok, "image/jpeg", q));
     let blob = null;
     for (const q of [0.92, 0.85, 0.78, 0.7, 0.6, 0.5]) {
       blob = await jpeg(canvas, q);
-      if (!blob || blob.size <= MAX_BYTES) return blob;
+      if (!blob || blob.size <= MAX) return blob;
     }
     for (const r of [0.85, 0.7, 0.55]) {
       const small = document.createElement("canvas");
       small.width = Math.round(canvas.width * r); small.height = Math.round(canvas.height * r);
       small.getContext("2d").drawImage(canvas, 0, 0, small.width, small.height);
       blob = await jpeg(small, 0.8);
-      if (!blob || blob.size <= MAX_BYTES) return blob;
+      if (!blob || blob.size <= MAX) return blob;
     }
     return blob;
   }
@@ -546,44 +545,36 @@
     const top = names.slice(0, 3).join("、") + (names.length > 3 ? "…" : "");
     return `${titleText()}：${top}\n你最愛的 G-EIGHT 遊戲是哪款？ #G8est #GEIGHT`;
   }
-  const SHARE = {
-    facebook: (u) => `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(u)}`,
-    x: (u, t) => `https://x.com/intent/post?text=${encodeURIComponent(t)}&url=${encodeURIComponent(u)}`,
-    line: (u, t) => `https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(u)}&text=${encodeURIComponent(t)}`,
-    threads: (u, t) => `https://www.threads.net/intent/post?text=${encodeURIComponent(t + "\n" + u)}`,
+  // Share the image itself. The networks' web share links only take a link and text, so:
+  // on a phone the system share sheet hands the image to the chosen app;
+  // on a computer the image is downloaded and the network's post page opens, with the caption copied.
+  const NETWORKS = {
+    facebook: ["Facebook", () => "https://www.facebook.com/"],
+    x: ["X", (t) => `https://x.com/intent/post?text=${encodeURIComponent(t)}`],
+    line: ["LINE", (t) => `https://line.me/R/share?text=${encodeURIComponent(t)}`],
+    threads: ["Threads", (t) => `https://www.threads.net/intent/post?text=${encodeURIComponent(t)}`],
+    instagram: ["Instagram", () => "https://www.instagram.com/"],
   };
+  const canShareFiles = () => matchMedia("(pointer: coarse)").matches && !!navigator.canShare &&
+    navigator.canShare({ files: [new File([""], "t.jpg", { type: "image/jpeg" })] });
+
   async function shareTo(where) {
     if (!mine.length) return say("先選幾款遊戲再分享。");
-    const url = shareUrl(), text = shareText();
-    if (where === "instagram") return shareInstagram(text);
-    if (where !== "native") {
-      window.open(SHARE[where](url, text), "_blank", "noopener,width=640,height=640");
-      return;
-    }
-    say("產生圖片中…");
-    const blob = await makeBlob();
-    const file = blob && new File([blob], "g8est.jpg", { type: "image/jpeg" });
-    try {
-      if (file && navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], text, url });
-      else await navigator.share({ text, url });
-      say("");
-    } catch (e) { if (e.name !== "AbortError") say("無法分享，請改用下載圖片。"); }
-  }
-
-  // Instagram has no web share link: on a phone the system share sheet sends the image to the app;
-  // elsewhere the image is downloaded and Instagram opens, with the caption on the clipboard.
-  async function shareInstagram(text) {
+    const [name, page] = NETWORKS[where];
+    const text = shareText();
+    // clipboard and new tab while the click still counts as a user action
     const copied = navigator.clipboard ? navigator.clipboard.writeText(text).then(() => true, () => false) : Promise.resolve(false);
-    const mobile = matchMedia("(pointer: coarse)").matches && navigator.canShare && navigator.canShare({ files: [new File([""], "t.jpg", { type: "image/jpeg" })] });
-    const tab = mobile ? null : window.open("https://www.instagram.com/", "_blank");
+    const mobile = canShareFiles();
+    const tab = mobile ? null : window.open(page(text), "_blank");
     if (tab) tab.opener = null;
     say("產生圖片中…");
     const blob = await makeBlob();
     if (!blob) return say("無法產生圖片。");
-    const file = new File([blob], "g8est.jpg", { type: "image/jpeg" });
     if (mobile) {
-      try { await navigator.share({ files: [file] }); say((await copied) ? "說明文字已複製，可在 Instagram 貼上。" : ""); }
-      catch (e) { if (e.name !== "AbortError") say("無法分享，請改用下載圖片。"); }
+      try {
+        await navigator.share({ files: [new File([blob], "g8est.jpg", { type: "image/jpeg" })], text });
+        say((await copied) ? `說明文字已複製，可在 ${name} 貼上。` : "", 6000);
+      } catch (e) { if (e.name !== "AbortError") say("無法分享，請改用下載圖片。"); }
       return;
     }
     const a = document.createElement("a");
@@ -591,7 +582,7 @@
     a.download = "g8est.jpg";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    say(`圖片已下載${(await copied) ? "，說明文字已複製" : ""}，到 Instagram 發文時選這張圖${tab ? "" : "（請自行開啟 Instagram）"}。`, 8000);
+    say(`圖片已下載${(await copied) ? "、說明文字已複製" : ""}，在 ${name} 貼文或傳訊時附上這張圖${tab ? "" : `（請自行開啟 ${name}）`}。`, 9000);
   }
 
   // ---------- misc UI ----------
@@ -738,7 +729,6 @@
     });
 
     $("#download").addEventListener("click", download);
-    $("#share-row [data-share=native]").hidden = !navigator.share;
     document.querySelectorAll("#share-row [data-share]").forEach((b) => b.addEventListener("click", () => shareTo(b.dataset.share)));
     $("#clear").addEventListener("click", () => { mine = []; persist(); });
     $("#copy-link").addEventListener("click", async () => {

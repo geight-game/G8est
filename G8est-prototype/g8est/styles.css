@@ -29,8 +29,7 @@ body {
   padding: 14px 20px; border-bottom: 1px solid var(--line);
   position: sticky; top: 0; background: rgba(246, 248, 249, .86); backdrop-filter: blur(8px); z-index: 5;
 }
-.logo { display: flex; align-items: center; text-decoration: none; }
-.logo img { height: 30px; width: auto; display: block; }
+.logo { font-weight: 800; font-size: 22px; color: var(--text); text-decoration: none; letter-spacing: .5px; }
 .logo span { color: var(--accent); }
 nav { display: flex; gap: 6px; }
 .tab {
@@ -101,11 +100,6 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 .meta small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meta b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meta small { color: var(--muted); }
-.bar { height: 5px; border-radius: 3px; background: var(--line); margin-top: 6px; overflow: hidden; }
-.bar i { display: block; height: 100%; background: var(--accent); }
-.score { text-align: right; font-variant-numeric: tabular-nums; }
-.score b { display: block; }
-.score small { color: var(--muted); }
 .empty { color: var(--muted); text-align: center; padding: 30px 0; }
 .note { color: var(--muted); font-size: 13px; text-align: center; margin-top: 18px; }
 
@@ -177,7 +171,7 @@ footer a:hover { color: var(--text); text-decoration: underline; }
   .cover { width: 44px; height: 44px; }
 }
 
-/* name heading: "<name>的G8est" */
+/* name heading: "<name>的G8 est" */
 .name-title { display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap; gap: 2px; }
 .name-title { align-items: center; }
 /* looks like a field: tinted box, border, pencil, brighter on hover / focus */
@@ -329,5 +323,4 @@ footer { display: flex; justify-content: center; align-items: flex-end; gap: 14p
 .sbtn.x { background: #111; }
 .sbtn.line { background: #06c755; }
 .sbtn.threads { background: #222; }
-.sbtn.more { background: var(--panel); color: var(--accent); border: 1px solid #b7c4dc; }
 .sbtn.ig { background: linear-gradient(45deg, #f9a13a, #e1306c 50%, #8a3ab9); }
