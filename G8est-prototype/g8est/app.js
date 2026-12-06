@@ -517,7 +517,22 @@
     }));
     let canvas = drawImage(kv);
     try { canvas.toDataURL(); } catch { canvas = drawImage(); } // a tainted canvas can't be exported
-    return new Promise((ok) => canvas.toBlob(ok, "image/png"));
+    // JPEG, at the best quality that keeps the file at or under 1 MB (smaller size only as a last resort)
+    const MAX = 1024 * 1024;
+    const jpeg = (cv, q) => new Promise((ok) => cv.toBlob(ok, "image/jpeg", q));
+    let blob = null;
+    for (const q of [0.92, 0.85, 0.78, 0.7, 0.6, 0.5]) {
+      blob = await jpeg(canvas, q);
+      if (!blob || blob.size <= MAX) return blob;
+    }
+    for (const r of [0.85, 0.7, 0.55]) {
+      const small = document.createElement("canvas");
+      small.width = Math.round(canvas.width * r); small.height = Math.round(canvas.height * r);
+      small.getContext("2d").drawImage(canvas, 0, 0, small.width, small.height);
+      blob = await jpeg(small, 0.8);
+      if (!blob || blob.size <= MAX) return blob;
+    }
+    return blob;
   }
 
   async function download() {
@@ -527,7 +542,7 @@
       if (!blob) return say("無法產生圖片。");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = "g8est.png";
+      a.download = "g8est.jpg";
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     }
@@ -554,7 +569,7 @@
     }
     say("產生圖片中…");
     const blob = await makeBlob();
-    const file = blob && new File([blob], "g8est.png", { type: "image/png" });
+    const file = blob && new File([blob], "g8est.jpg", { type: "image/jpeg" });
     try {
       if (file && navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], text, url });
       else await navigator.share({ text, url });
