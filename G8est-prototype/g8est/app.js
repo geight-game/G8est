@@ -20,7 +20,7 @@
   let shared = null;                  // list parsed from a share link, not yet adopted
   let myName = load(LS_NAME, "");
   let centerImg = load(LS_CENTER, "");   // "" = use the 2026 key visual
-  let view = load(LS_VIEW, "list");
+  let view = load(LS_VIEW, "kv");
   let layout = load(LS_LAYOUT, "grid");
 
   const all = () => [...GAMES, ...custom];
@@ -69,16 +69,13 @@
   function rowItem(r) {
     return `
         <li class="row${r.inMine ? " mine" : ""}">
-          <div class="rk">${r.rank}</div>
           ${r.g.url ? `<a class="cover-link" href="${esc(r.g.url)}" target="_blank" rel="noopener" aria-label="${esc(r.g.title)} 官網頁面">${cover(r.g)}</a>` : cover(r.g)}
           <div class="meta">
             ${r.g.url
               ? `<a class="title" href="${esc(r.g.url)}" target="_blank" rel="noopener" title="到 G-EIGHT 官網看《${esc(r.g.title)}》">${esc(r.g.title)} <span class="ext">↗</span></a>`
               : `<b title="${esc(r.g.title)}">${esc(r.g.title)}</b>`}
             <small>${sub(r.g)}${r.inMine ? " · 在你的清單" : ""}</small>
-            <div class="bar"><i style="width:${r.points ? Math.max(2, (r.points / board.top) * 100) : 0}%"></i></div>
           </div>
-          <div class="score"><b>${r.points}</b><small>${r.lists} 份清單</small></div>
         </li>`;
   }
 

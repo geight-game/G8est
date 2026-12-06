@@ -29,7 +29,8 @@ body {
   padding: 14px 20px; border-bottom: 1px solid var(--line);
   position: sticky; top: 0; background: rgba(246, 248, 249, .86); backdrop-filter: blur(8px); z-index: 5;
 }
-.logo { font-weight: 800; font-size: 22px; color: var(--text); text-decoration: none; letter-spacing: .5px; }
+.logo { display: flex; align-items: center; text-decoration: none; }
+.logo img { height: 30px; width: auto; display: block; }
 .logo span { color: var(--accent); }
 nav { display: flex; gap: 6px; }
 .tab {
@@ -82,7 +83,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 
 .board { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .row {
-  display: grid; grid-template-columns: 38px 52px 1fr auto; gap: 12px; align-items: center;
+  display: grid; grid-template-columns: 52px 1fr; gap: 12px; align-items: center;
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 14px 8px 10px;
 }
 .row.mine { border-color: var(--accent); }
@@ -174,7 +175,7 @@ footer a { color: var(--muted); text-decoration: none; }
 footer a:hover { color: var(--text); text-decoration: underline; }
 
 @media (max-width: 520px) {
-  .row { grid-template-columns: 30px 44px 1fr auto; gap: 8px; }
+  .row { grid-template-columns: 44px 1fr; gap: 8px; }
   .cover { width: 44px; height: 44px; }
 }
 
