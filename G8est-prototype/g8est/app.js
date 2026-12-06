@@ -134,8 +134,7 @@
     const inner = `
       <div class="kv-img" style="background:${gradient(g)}"><span class="ini">${esc(initials(g.title))}</span>${g.img
         ? `<img src="${esc(g.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />` : ""}</div>
-      <span class="kv-rank">${r.rank}</span>
-      <div class="kv-foot"><b>${esc(g.title)}</b><span class="kv-pts">${r.points} 分</span></div>
+      <div class="kv-foot"><b>${esc(g.title)}</b></div>
       <div class="kv-info">
         <b>${esc(g.title)}</b>${g.en ? `<small>${esc(g.en)}</small>` : ""}
         <dl>${facts}</dl>
@@ -143,7 +142,7 @@
         ${g.url ? `<span class="go">前往官網 ↗</span>` : ""}
       </div>`;
     return `<li class="kv-card${r.inMine ? " mine" : ""}">${g.url
-      ? `<a href="${esc(g.url)}" target="_blank" rel="noopener" aria-label="第 ${r.rank} 名 ${esc(g.title)}，到 G-EIGHT 官網">${inner}</a>`
+      ? `<a href="${esc(g.url)}" target="_blank" rel="noopener" aria-label="${esc(g.title)}，到 G-EIGHT 官網">${inner}</a>`
       : `<div tabindex="0">${inner}</div>`}</li>`;
   }
 
