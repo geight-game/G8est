@@ -459,7 +459,7 @@
     if (!ownImg || ownImg.src !== centerImg) { ownImg = new Image(); ownImg.src = centerImg; }
     return ownImg;
   }
-  const titleText = () => `${myName.trim() || "我"}的G8 est`;
+  const titleText = () => `${myName.trim() || "我"}的G8est`;
 
   // Shrink an uploaded picture so it fits in localStorage (longest side 800px)
   async function readCenterFile(file) {

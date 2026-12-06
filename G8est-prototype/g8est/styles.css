@@ -179,7 +179,7 @@ footer a:hover { color: var(--text); text-decoration: underline; }
   .cover { width: 44px; height: 44px; }
 }
 
-/* name heading: "<name>的G8 est" */
+/* name heading: "<name>的G8est" */
 .name-title { display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap; gap: 2px; }
 .name-title { align-items: center; }
 /* looks like a field: tinted box, border, pencil, brighter on hover / focus */
