@@ -338,3 +338,4 @@ footer { display: flex; justify-content: center; align-items: flex-end; gap: 14p
 .sbtn.line { background: #06c755; }
 .sbtn.threads { background: #222; }
 .sbtn.more { background: var(--panel); color: var(--accent); border: 1px solid #b7c4dc; }
+.sbtn.ig { background: linear-gradient(45deg, #f9a13a, #e1306c 50%, #8a3ab9); }

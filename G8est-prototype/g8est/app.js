@@ -563,6 +563,7 @@
   async function shareTo(where) {
     if (!mine.length) return say("先選幾款遊戲再分享。");
     const url = shareUrl(), text = shareText();
+    if (where === "instagram") return shareInstagram(text);
     if (where !== "native") {
       window.open(SHARE[where](url, text), "_blank", "noopener,width=640,height=640");
       return;
@@ -577,13 +578,37 @@
     } catch (e) { if (e.name !== "AbortError") say("無法分享，請改用下載圖片。"); }
   }
 
+  // Instagram has no web share link: on a phone the system share sheet sends the image to the app;
+  // elsewhere the image is downloaded and Instagram opens, with the caption on the clipboard.
+  async function shareInstagram(text) {
+    const copied = navigator.clipboard ? navigator.clipboard.writeText(text).then(() => true, () => false) : Promise.resolve(false);
+    const mobile = matchMedia("(pointer: coarse)").matches && navigator.canShare && navigator.canShare({ files: [new File([""], "t.jpg", { type: "image/jpeg" })] });
+    const tab = mobile ? null : window.open("https://www.instagram.com/", "_blank");
+    if (tab) tab.opener = null;
+    say("產生圖片中…");
+    const blob = await makeBlob();
+    if (!blob) return say("無法產生圖片。");
+    const file = new File([blob], "g8est.jpg", { type: "image/jpeg" });
+    if (mobile) {
+      try { await navigator.share({ files: [file] }); say((await copied) ? "說明文字已複製，可在 Instagram 貼上。" : ""); }
+      catch (e) { if (e.name !== "AbortError") say("無法分享，請改用下載圖片。"); }
+      return;
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "g8est.jpg";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    say(`圖片已下載${(await copied) ? "，說明文字已複製" : ""}，到 Instagram 發文時選這張圖${tab ? "" : "（請自行開啟 Instagram）"}。`, 8000);
+  }
+
   // ---------- misc UI ----------
   let statusTimer;
-  function say(msg) {
+  function say(msg, ms = 3000) {
     const el = $("#status");
     el.textContent = msg;
     clearTimeout(statusTimer);
-    statusTimer = setTimeout(() => (el.textContent = ""), 3000);
+    statusTimer = setTimeout(() => (el.textContent = ""), ms);
   }
 
   let fitName = () => {};
