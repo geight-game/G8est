@@ -20,7 +20,7 @@
   let shared = null;                  // list parsed from a share link, not yet adopted
   let myName = load(LS_NAME, "");
   let centerImg = load(LS_CENTER, "");   // "" = use the 2026 key visual
-  let view = load(LS_VIEW, "list");
+  let view = load(LS_VIEW, "kv");
   let layout = load(LS_LAYOUT, "grid");
 
   const all = () => [...GAMES, ...custom];
@@ -450,7 +450,7 @@
     if (!ownImg || ownImg.src !== centerImg) { ownImg = new Image(); ownImg.src = centerImg; }
     return ownImg;
   }
-  const titleText = () => `${myName.trim() || "我"}的G8 est`;
+  const titleText = () => `${myName.trim() || "我"}的G8est`;
 
   // Shrink an uploaded picture so it fits in localStorage (longest side 800px)
   async function readCenterFile(file) {
