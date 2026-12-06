@@ -87,8 +87,6 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 14px 8px 10px;
 }
 .row.mine { border-color: var(--accent); }
-.rk { text-align: center; font-weight: 800; color: var(--muted); font-size: 18px; }
-.row:nth-child(-n+3) .rk { color: #b8923a; }
 .cover { position: relative; overflow: hidden; width: 52px; height: 52px; border-radius: 10px; display: grid; place-items: center; font-weight: 800; color: rgba(255,255,255,.92); font-size: 18px; flex: none; }
 .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .cover-link { display: block; border-radius: 10px; }
@@ -241,14 +239,8 @@ footer a:hover { color: var(--text); text-decoration: underline; }
 .kv-img { position: relative; aspect-ratio: 16 / 9; display: grid; place-items: center; }
 .kv-img .ini { font-weight: 800; font-size: 28px; color: rgba(255,255,255,.9); }
 .kv-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.kv-rank {
-  position: absolute; top: 8px; left: 8px; min-width: 34px; height: 34px; padding: 0 8px; border-radius: 999px;
-  display: grid; place-items: center; font-weight: 800; background: rgba(0,0,0,.65); color: #fff;
-}
-.kv-card:nth-child(-n+3) .kv-rank { background: var(--gold); color: var(--gold-ink); }
 .kv-foot { display: flex; align-items: baseline; gap: 8px; padding: 10px 12px; }
 .kv-foot b { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.kv-pts { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .kv-info {
   position: absolute; inset: 0; padding: 14px; overflow: hidden;
   background: rgba(255, 255, 255, .97); color: var(--text); display: flex; flex-direction: column; gap: 6px;
