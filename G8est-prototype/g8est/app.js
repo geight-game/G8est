@@ -750,9 +750,82 @@
     });
   }
 
+  // ---------- Steam account link (server: api/steam/*.php) ----------
+  // Only the server can verify a Steam sign-in, so on a static preview the panel just says it is unavailable.
+  const STEAM_MSG = {
+    linked: "已連結 Steam 帳號。",
+    cancelled: "已取消 Steam 登入。",
+    expired: "登入逾時，請再試一次。",
+    error: "Steam 登入沒有成功，請再試一次。",
+  };
+  const steamPost = (url, body = "") => fetch(url, {
+    method: "POST", credentials: "same-origin", body,
+    headers: { "Content-Type": "application/x-www-form-urlencoded", "X-G8est": "1" },
+  }).then((r) => r.json());
+
+  function renderSteam(me) {
+    const box = $("#steam");
+    const on = !!(me && me.linked);
+    box.querySelector(".steam-out").hidden = on;
+    box.querySelector(".steam-in").hidden = !on;
+    if (!on) return;
+    $("#steam-avatar").src = me.avatar || "";
+    $("#steam-avatar").hidden = !me.avatar;
+    $("#steam-name").textContent = me.name || me.steamid;
+    $("#steam-name").href = me.profileUrl || `https://steamcommunity.com/profiles/${me.steamid}`;
+    const wl = me.wishlist || {};
+    $("#steam-wl-on").checked = !!wl.consent;
+    $("#steam-wl-info").textContent = !wl.consent ? "未授權讀取願望清單。"
+      : wl.status === "ok" ? `已讀取 ${wl.count} 款願望清單遊戲。`
+      : wl.status === "private" ? "讀不到願望清單：請到 Steam 隱私設定把「遊戲詳細資料」設為公開，再重新勾選。"
+      : "暫時讀不到願望清單，稍後再試。";
+  }
+
+  function steamUnavailable(text) {
+    $("#steam-login").classList.add("is-disabled");
+    $("#steam-login").setAttribute("aria-disabled", "true");
+    $("#steam-login").removeAttribute("href");
+    $("#steam-wl").disabled = true;
+    $("#steam-msg").textContent = text;
+  }
+
+  async function initSteam() {
+    const m = location.hash.match(/^#steam=(\w+)$/);
+    if (m) {
+      $("#steam-msg").textContent = STEAM_MSG[m[1]] || "";
+      history.replaceState(null, "", location.pathname);
+      showTab("editor");
+    }
+    $("#steam-wl").addEventListener("change", (e) => {
+      $("#steam-login").href = "api/steam/login.php" + (e.target.checked ? "?wishlist=1" : "");
+    });
+    $("#steam-wl-on").addEventListener("change", async (e) => {
+      try { renderSteam(await steamPost("api/steam/wishlist.php", "consent=" + (e.target.checked ? 1 : 0))); }
+      catch { $("#steam-msg").textContent = "無法更新願望清單設定。"; }
+    });
+    $("#steam-logout").addEventListener("click", async () => {
+      try { renderSteam(await steamPost("api/steam/logout.php")); $("#steam-msg").textContent = "已登出 Steam。"; }
+      catch { $("#steam-msg").textContent = "登出失敗，請再試一次。"; }
+    });
+    $("#steam-forget").addEventListener("click", async () => {
+      if (!confirm("解除 Steam 連結，並刪除我們存的帳號名稱、頭像和願望清單？")) return;
+      try { renderSteam(await steamPost("api/steam/logout.php?forget=1")); $("#steam-msg").textContent = "已解除連結並刪除資料。"; }
+      catch { $("#steam-msg").textContent = "刪除失敗，請再試一次。"; }
+    });
+    try {
+      const r = await fetch("api/steam/me.php", { credentials: "same-origin" });
+      const me = await r.json(); // a static host returns the PHP source or a 404 page: not JSON
+      if (!r.ok) return steamUnavailable(me.message || "Steam 連結暫時無法使用。");
+      renderSteam(me);
+    } catch {
+      steamUnavailable("這個預覽沒有伺服器，無法連結 Steam。部署到 g8est.geight.io 後才能使用。");
+    }
+  }
+
   fillGenres();
   bind();
   watchBoardEnd();
+  initSteam();
   renderGrid();
   renderBoard();
   checkHash();
