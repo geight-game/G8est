@@ -21,6 +21,8 @@ import urllib.request
 
 TOKEN_URL = os.environ.get("IGDB_TOKEN_URL", "https://id.twitch.tv/oauth2/token")
 API = os.environ.get("IGDB_API", "https://api.igdb.com/v4")
+# Traditional Chinese titles, {"IGDB id": [title, other search words...]}, made by build_zh_titles.py
+TITLES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "zh_titles.json")
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "igdb")
 LIMIT = int(os.environ.get("IGDB_LIMIT", "10000"))      # games to keep, most rated first
 MINIMUM = int(os.environ.get("IGDB_MINIMUM", "5000"))   # fewer than this means something went wrong
@@ -56,8 +58,8 @@ def post(url, body, headers=None):
         time.sleep(2 ** attempt)
 
 
-def names(game):
-    """(Chinese title, other names people search for). Traditional Chinese wins over simplified."""
+def names(game, titles):
+    """(Traditional Chinese title or "", other names people search for)."""
     trad, simp, short = [], [], []
     for a in game.get("alternative_names") or []:
         name, note = (a.get("name") or "").strip(), (a.get("comment") or "").lower()
@@ -67,16 +69,18 @@ def names(game):
             (trad if "traditional" in note else simp).append(name)
         elif "acronym" in note or "abbreviation" in note:
             short.append(name)
-    chinese = trad + simp
-    return (chinese[0] if chinese else ""), list(dict.fromkeys(chinese[1:] + short))[:4]
+    # A game newer than zh_titles.json shows IGDB's Traditional title if it has one; simplified ones only help the search.
+    title, *words = titles.get(str(game["id"])) or [trad[0] if trad else ""]
+    also = dict.fromkeys(words + short[:4] + trad + simp)
+    return title, [w for w in also if w not in (title, game["name"])][:10]
 
 
-def row(game):
+def row(game, titles):
     plats = set(game.get("platforms") or [])
     cover = (game.get("cover") or {}).get("image_id", "")
     if not game.get("name") or not cover or (plats and plats <= NOT_CONSOLE):
         return None
-    zh, also = names(game)
+    zh, also = names(game, titles)
     released = game.get("first_release_date")
     return [
         game["id"], game["name"].strip(), zh,
@@ -90,6 +94,8 @@ def main():
     cid, secret = os.environ.get("IGDB_CLIENT_ID", "").strip(), os.environ.get("IGDB_CLIENT_SECRET", "").strip()
     if not cid or not secret:
         raise SystemExit("IGDB_CLIENT_ID and IGDB_CLIENT_SECRET are not set")
+    with open(TITLES, encoding="utf-8") as f:
+        titles = json.load(f)
     token = post(TOKEN_URL, urllib.parse.urlencode(
         {"client_id": cid, "client_secret": secret, "grant_type": "client_credentials"}))["access_token"]
     headers = {"Client-ID": cid, "Authorization": f"Bearer {token}", "Accept": "application/json"}
@@ -99,7 +105,7 @@ def main():
         page = post(f"{API}/games", f"fields {FIELDS}; where {WHERE}; sort total_rating_count desc; "
                                     f"limit {PAGE}; offset {offset};", headers)
         for g in page:
-            r = row(g)
+            r = row(g, titles)
             if r and len(rows) < LIMIT:
                 rows.setdefault(r[0], r)
         if len(page) < PAGE:

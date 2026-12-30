@@ -1,4 +1,5 @@
 (() => {
+  const VERSION = (document.currentScript?.src.match(/\?v=(\w+)/) || ["", ""])[1]; // stamped by the deploy workflow
   const $ = (s, el = document) => el.querySelector(s);
   const LS_MINE = "g8est.mine";
   const LS_CUSTOM = "g8est.custom";
@@ -27,11 +28,14 @@
   // PC and console games from IGDB (data/igdb/, built by tools/build_igdb.py). The list is only downloaded when the
   // picker opens; the games a player picked are saved with their details, so showing a list never needs it.
   const PLATFORM = { C: "PC", P: "PlayStation", X: "Xbox", N: "Nintendo" };
+  const platforms = (s) => [...s].map((p) => PLATFORM[p]).filter(Boolean).join(" / ");
   const igdbImg = (cover, size) => `https://images.igdb.com/igdb/image/upload/t_${size}/${cover}.jpg`;
   const worldGame = (id, title, cover, { en = "", year = 0, plats = "", also = [], rated = 0 } = {}) => ({
     id, title, en, cover, also, rated: !!rated, world: true,
     genre: rated ? "分級遊戲" : "",
-    year: [year || "", [...plats].map((p) => PLATFORM[p]).filter(Boolean).join(" / ")].filter(Boolean).join(" · "),
+    released: year ? String(year) : "",
+    plats: platforms(plats),
+    year: [year || "", platforms(plats)].filter(Boolean).join(" · "), // shown under the title
     img: cover ? igdbImg(cover, "cover_big_2x") : "",
     thumb: cover ? igdbImg(cover, "cover_small") : "",
   });
@@ -67,6 +71,8 @@
 
   // ---------- game list ----------
   // Catalog order (newest year first, then booth), no ranking or scores; games in my list are marked.
+  // `source` picks the list: "g8" = the games shown at G-EIGHT, "world" = the popular PC / console games from IGDB
+  let source = "g8";
   function gameRows() {
     return all().map((g) => ({ g, inMine: mine.includes(g.id) }));
   }
@@ -92,16 +98,24 @@
     const q = $("#rank-search").value.trim().toLowerCase();
     const genre = $("#rank-genre").value;
     const yr = Number($("#rank-year").value);
-    const rows = gameRows();
-    board.shown = rows.filter((r) => visible(r.g, genre === "分級遊戲") && (!genre || r.g.genre === genre) && (!yr || (r.g.years || []).includes(yr)) && (!q || matches(r.g, q)));
+    const popular = source === "world";
+    $("#rank-year").hidden = $("#rank-genre").hidden = popular; // exhibition year and zone
+    $("#rank-search").placeholder = popular ? "搜尋熱門遊戲…" : "搜尋遊戲、開發者或攤位…";
+    $("#board-credit").hidden = !popular || worldState !== "ready";
+    if (popular) {
+      const qs = keysOf(q).filter(Boolean);
+      const found = !q ? world : byCloseness(searchWorld(qs));
+      board.shown = found.filter((g) => visible(g)).map((g) => ({ g, inMine: mine.includes(g.id) }));
+    } else board.shown = gameRows().filter((r) => visible(r.g, genre === "分級遊戲") && (!genre || r.g.genre === genre) && (!yr || (r.g.years || []).includes(yr)) && (!q || matches(r.g, q)));
     // new filters or view start again at the top; anything else (a changed list) keeps what is loaded
-    const key = [view, q, genre, yr].join("|");
+    const key = [source, worldState, view, q, genre, yr].join("|");
     if (key !== board.key) { board.key = key; board.count = PAGE; }
     board.count = Math.min(Math.max(board.count, PAGE), board.shown.length);
     $("#board").classList.toggle("kv", view === "kv");
     $("#board").innerHTML = board.shown.length
       ? board.shown.slice(0, board.count).map(view === "kv" ? kvCard : rowItem).join("")
-      : `<li class="empty">找不到符合的遊戲。</li>`;
+      : `<li class="empty">${!popular || worldState === "ready" ? "找不到符合的遊戲。"
+        : worldState === "none" ? "熱門遊戲暫時無法載入，請稍後再試。" : "正在載入熱門遊戲…"}</li>`;
     $("#board-more").hidden = board.count >= board.shown.length;
     requestAnimationFrame(fillBoardView);
   }
@@ -137,7 +151,9 @@
       ["開發者", g.dev],
       ["參展單位", g.exh],
       ["參展年份", (g.years || []).join("、")],
-      ["攤位", [g.booth, g.genre].filter(Boolean).join(" · ")],
+      ["攤位", g.world ? "" : [g.booth, g.genre].filter(Boolean).join(" · ")],
+      ["年份", g.world ? g.released : ""],
+      ["平台", g.world ? g.plats : ""],
     ].filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("");
     const inner = `
       <div class="kv-img" style="background:${gradient(g)}"><span class="ini">${esc(initials(g.title))}</span>${g.img
@@ -149,7 +165,7 @@
         ${g.intro ? `<p>${esc(g.intro)}</p>` : ""}
         ${g.url ? `<span class="go">前往官網 ↗</span>` : ""}
       </div>`;
-    return `<li class="kv-card${r.inMine ? " mine" : ""}">${g.url
+    return `<li class="kv-card${r.inMine ? " mine" : ""}${g.world ? " tall" : ""}">${g.url
       ? `<a href="${esc(g.url)}" target="_blank" rel="noopener" aria-label="${esc(g.title)}，到 G-EIGHT 官網">${inner}</a>`
       : `<div tabindex="0">${inner}</div>`}</li>`;
   }
@@ -205,37 +221,48 @@
   // ---------- PC / console games ----------
   // Compare names without case, accents, spaces or punctuation: "pokemon" finds "Pokémon", "nier automata" "NieR:Automata"
   const plain = (s) => String(s).normalize("NFKD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  // The same with Roman numerals as digits, so "Baldur's Gate 3" finds "Baldur's Gate III" and the other way round
+  const ROMAN = ["", "", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii", "xiii", "xiv", "xv", "xvi"];
+  const digits = (s) => plain(String(s).normalize("NFKC").replace(/\b[ivx]{1,5}\b/gi, (m) => { const n = ROMAN.indexOf(m.toLowerCase()); return n > 1 ? n : m; }));
+  const keysOf = (...names) => [...new Set(names.filter(Boolean).flatMap((n) => [plain(n), digits(n)]))];
 
   async function loadWorld() {
     if (worldState !== "idle") return;
     worldState = "loading";
     try {
       const get = async (url) => { const r = await fetch(url); if (!r.ok) throw r.status; return r.json(); };
-      // The manifest is asked for at most once a day; the list's own name changes with its content, so browsers keep it.
-      const { file } = await get(`data/igdb/manifest.json?d=${new Date().toISOString().slice(0, 10)}`);
+      // The manifest is asked for once a day and after each deploy; the list's own name changes with its content, so browsers keep it.
+      const { file } = await get(`data/igdb/manifest.json?d=${new Date().toISOString().slice(0, 10)}${VERSION}`);
       world = (await get(`data/igdb/${encodeURIComponent(file)}`)).map(([id, name, zh, year, plats, cover, also, rated]) => {
         const g = worldGame(`w:${id}`, zh || name, cover, { en: zh ? name : "", year, plats, also, rated });
-        g.keys = [g.title, g.en, ...also].filter(Boolean).map(plain);
+        g.keys = keysOf(g.title, g.en, ...also);
         return g;
       });
       worldById = new Map(world.map((g) => [g.id, g]));
       worldState = "ready";
+      // games picked earlier take over a title or cover that has changed since
+      picks = picks.map((g) => { const now = worldById.get(g.id); if (!now) return g; const { keys, ...rest } = now; return rest; });
+      store(LS_WORLD, picks);
+      if (!shared) renderGrid(); // a shared list is only previewed; leave it as it is
     } catch { // no list on this server, or no connection: only the G-EIGHT games are offered, and the next opening tries again
       worldState = "none";
     }
     $("#picker-credit").hidden = worldState !== "ready";
     if (target >= 0) renderResults();
+    if (source === "world") renderBoard();
   }
 
   // 0 = the whole name, 1 = its beginning, 2 = somewhere else
-  const closeness = (keys, q) => Math.min(...keys.map((k) => (k === q ? 0 : q && k.startsWith(q) ? 1 : 2)));
+  const closeness = (keys, qs) => Math.min(...keys.flatMap((k) => qs.map((q) => (k === q ? 0 : k.startsWith(q) ? 1 : 2))));
+  const hasKey = (g, qs) => g.keys.some((k) => qs.some((q) => k.includes(q)));
+  const searchWorld = (qs) => world.filter((g) => hasKey(g, qs)).map((g) => ({ g, n: closeness(g.keys, qs) }));
+  const byCloseness = (hits) => hits.sort((a, b) => a.n - b.n).map((h) => h.g);
 
   // Best match first; on a tie the G-EIGHT games come before the others, which are in order of popularity
   function searchGames(q) {
-    const ql = q.toLowerCase(), qp = plain(q);
-    const hits = all().filter((g) => matches(g, ql)).map((g) => ({ g, n: closeness([g.title, g.en].filter(Boolean).map(plain), qp) }));
-    if (qp) for (const g of world) if (g.keys.some((k) => k.includes(qp))) hits.push({ g, n: closeness(g.keys, qp) });
-    return hits.sort((a, b) => a.n - b.n).slice(0, 50).map((h) => h.g);
+    const ql = q.toLowerCase(), qs = keysOf(q).filter(Boolean);
+    const hits = all().filter((g) => matches(g, ql)).map((g) => ({ g, n: closeness(keysOf(g.title, g.en), qs) }));
+    return byCloseness([...hits, ...searchWorld(qs)]).slice(0, 50);
   }
 
   // ---------- picker popup ----------
@@ -703,6 +730,11 @@
       sync();
     };
     seg("#view-seg", "view", () => view, (v) => { view = v; store(LS_VIEW, v); renderBoard(); });
+    seg("#source-seg", "source", () => source, (v) => {
+      source = v;
+      if (v === "world") { if (worldState === "none") worldState = "idle"; loadWorld(); }
+      renderBoard();
+    });
     seg("#layout-seg", "layout", () => layout, (v) => { layout = v; store(LS_LAYOUT, v); renderGrid(); });
     $("#game-search").addEventListener("input", renderResults);
     $("#game-search").addEventListener("keydown", (e) => {
