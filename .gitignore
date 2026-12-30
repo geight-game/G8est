@@ -1,0 +1,3 @@
+__pycache__/
+# Built by the deploy workflow (tools/build_igdb.py)
+G8est-prototype/g8est/data/igdb/
