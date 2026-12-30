@@ -50,6 +50,12 @@
         <button class="btn cta" data-goto="editor">選出我的前八名 →</button>
       </div>
 
+      <div class="source-bar">
+        <div class="seg" id="source-seg" role="group" aria-label="遊戲來源">
+          <button type="button" data-source="g8">G-EIGHT 參展遊戲</button>
+          <button type="button" data-source="world">熱門遊戲</button>
+        </div>
+      </div>
       <div class="filters">
         <input id="rank-search" type="search" placeholder="搜尋遊戲、開發者或攤位…" />
         <select id="rank-year" aria-label="參展年份"><option value="">全部年份</option></select>
@@ -60,6 +66,7 @@
         </div>
       </div>
       <ol id="board" class="board"></ol>
+      <p id="board-credit" class="note" hidden>熱門遊戲的資料與封面來自 <a href="https://www.igdb.com/" target="_blank" rel="noopener">IGDB.com</a></p>
       <div id="board-more" class="board-more" hidden><button type="button" class="btn ghost small">載入更多</button></div>
     </section>
 
