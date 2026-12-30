@@ -257,15 +257,22 @@
     target = -1;
   }
 
+  // Id of the custom game with this title, creating the game if needed. slug() drops everything but a-z0-9
+  // (an all-Chinese title gives ""), so different titles can share a slug: match on the title and number the ids.
+  function customId(title) {
+    const same = (g) => g && g.title.toLowerCase() === title.toLowerCase();
+    const base = slug(title) || "game";
+    const existing = custom.find(same) || (same(byId(base)) && byId(base));
+    if (existing) return existing.id;
+    let id = base;
+    for (let n = 2; byId(id); n++) id = base + "-" + n;
+    custom.push({ id, title, year: "", genre: "Custom", seed: 0 });
+    return id;
+  }
+
   function addCustom(title) {
     title = title.trim().slice(0, 80);
-    if (!title) return;
-    let id = slug(title) || "game";
-    const existing = byId(id);
-    if (existing && existing.title.toLowerCase() === title.toLowerCase()) return addGame(id);
-    if (existing) id += "-" + (custom.length + 1);
-    custom.push({ id, title, year: "", genre: "Custom", seed: 0 });
-    addGame(id);
+    if (title) addGame(customId(title));
   }
 
   // ---------- share link ----------
@@ -279,7 +286,7 @@
     for (const part of str.split(",").filter(Boolean).slice(0, MAX)) {
       if (part.startsWith("~")) {
         let title; try { title = decodeURIComponent(part.slice(1)).slice(0, 80); } catch { continue; }
-        out.push({ custom: title });
+        if (title.trim()) out.push({ custom: title });
       } else if (GAMES.some((g) => g.id === part)) out.push({ id: part });
     }
     return out;
@@ -288,6 +295,9 @@
   function shareUrl() {
     return location.origin + location.pathname + "#l=" + encodeList(mine);
   }
+
+  // Game ids of a shared list, in order and without repeats; adds its custom games to `custom`
+  const sharedIds = (list) => [...new Set(list.map((x) => x.id || customId(x.custom)))];
 
   function checkHash() {
     const m = location.hash.match(/^#l=(.*)$/);
@@ -298,9 +308,9 @@
     $("#shared-banner").hidden = false;
     // Preview the shared list in the grid without touching the saved one
     const saved = mine;
-    mine = list.map((x) => x.id || slug(x.custom));
     const tmpCustom = custom;
-    custom = [...custom, ...list.filter((x) => x.custom).map((x) => ({ id: slug(x.custom), title: x.custom, year: "", genre: "Custom", seed: 0 }))];
+    custom = [...custom]; // preview adds to a copy
+    mine = sharedIds(list);
     showTab("editor");
     renderGrid();
     $("#grid").style.pointerEvents = "none"; // preview only until adopted or dismissed
@@ -310,14 +320,7 @@
 
   function adoptShared() {
     if (!shared) return;
-    mine = [];
-    for (const x of shared) {
-      if (x.custom) {
-        const id = slug(x.custom) || "game";
-        if (!byId(id)) custom.push({ id, title: x.custom, year: "", genre: "Custom", seed: 0 });
-        mine.push(id);
-      } else mine.push(x.id);
-    }
+    mine = sharedIds(shared);
     shared = null;
     $("#shared-banner").hidden = true;
     $("#grid").style.pointerEvents = "";
