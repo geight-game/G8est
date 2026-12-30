@@ -773,19 +773,12 @@
     $("#steam-avatar").hidden = !me.avatar;
     $("#steam-name").textContent = me.name || me.steamid;
     $("#steam-name").href = me.profileUrl || `https://steamcommunity.com/profiles/${me.steamid}`;
-    const wl = me.wishlist || {};
-    $("#steam-wl-on").checked = !!wl.consent;
-    $("#steam-wl-info").textContent = !wl.consent ? "未授權讀取願望清單。"
-      : wl.status === "ok" ? `已讀取 ${wl.count} 款願望清單遊戲。`
-      : wl.status === "private" ? "讀不到願望清單：請到 Steam 隱私設定把「遊戲詳細資料」設為公開，再重新勾選。"
-      : "暫時讀不到願望清單，稍後再試。";
   }
 
   function steamUnavailable(text) {
     $("#steam-login").classList.add("is-disabled");
     $("#steam-login").setAttribute("aria-disabled", "true");
     $("#steam-login").removeAttribute("href");
-    $("#steam-wl").disabled = true;
     $("#steam-msg").textContent = text;
   }
 
@@ -796,13 +789,6 @@
       history.replaceState(null, "", location.pathname);
       showTab("editor");
     }
-    $("#steam-wl").addEventListener("change", (e) => {
-      $("#steam-login").href = "api/steam/login.php" + (e.target.checked ? "?wishlist=1" : "");
-    });
-    $("#steam-wl-on").addEventListener("change", async (e) => {
-      try { renderSteam(await steamPost("api/steam/wishlist.php", "consent=" + (e.target.checked ? 1 : 0))); }
-      catch { $("#steam-msg").textContent = "無法更新願望清單設定。"; }
-    });
     $("#steam-logout").addEventListener("click", async () => {
       try { renderSteam(await steamPost("api/steam/logout.php")); $("#steam-msg").textContent = "已登出 Steam。"; }
       catch { $("#steam-msg").textContent = "登出失敗，請再試一次。"; }

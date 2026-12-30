@@ -35,8 +35,6 @@ $check['openid.mode'] = 'check_authentication';
 [$code, $body] = http($c['openid_url'], $check);
 if ($code !== 200 || !preg_match('/^is_valid\s*:\s*true\s*$/m', $body)) back('error');
 
-$wishlist = !empty($_SESSION['steam_wishlist']);
-unset($_SESSION['steam_wishlist']);
 $profile = fetch_profile($steamid) ?? ['persona_name' => null, 'avatar_url' => null, 'profile_url' => null, 'profile_public' => null];
 
 $t = now();
@@ -45,12 +43,8 @@ db()->prepare('INSERT INTO steam_accounts (steamid, persona_name, avatar_url, pr
                ON CONFLICT(steamid) DO UPDATE SET persona_name = :n, avatar_url = :a, profile_url = :u, profile_public = :p,
                  wishlist_consent = :w, last_login_at = :t')
     ->execute([':id' => $steamid, ':n' => $profile['persona_name'], ':a' => $profile['avatar_url'],
-               ':u' => $profile['profile_url'], ':p' => $profile['profile_public'], ':w' => (int) $wishlist, ':t' => $t]);
-if ($wishlist) {
-    refresh_wishlist($steamid);
-} else {
-    db()->prepare('UPDATE steam_accounts SET wishlist_json = NULL, wishlist_status = NULL, wishlist_fetched_at = NULL WHERE steamid = ?')->execute([$steamid]);
-}
+               ':u' => $profile['profile_url'], ':p' => $profile['profile_public'], ':w' => 1, ':t' => $t]);
+refresh_wishlist($steamid); // read on every sign-in; Steam only returns it when the wishlist is public
 
 session_regenerate_id(true);
 $_SESSION['steamid'] = $steamid;

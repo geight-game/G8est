@@ -1,5 +1,5 @@
 <?php
-// Step 1: send the visitor to Steam to sign in. ?wishlist=1 records consent to read the wishlist.
+// Step 1: send the visitor to Steam to sign in. The wishlist is read on every sign-in.
 define('G8EST', 1);
 require __DIR__ . '/_lib.php';
 
@@ -7,7 +7,6 @@ $c = config();
 start_session();
 $state = bin2hex(random_bytes(16));
 $_SESSION['steam_state'] = $state;
-$_SESSION['steam_wishlist'] = ($_GET['wishlist'] ?? '') === '1';
 
 $params = [
     'openid.ns' => 'http://specs.openid.net/auth/2.0',
