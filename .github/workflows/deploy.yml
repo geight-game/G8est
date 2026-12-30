@@ -6,6 +6,9 @@ on:
     paths:
       - "G8est-prototype/g8est/**"
       - ".github/workflows/deploy.yml"
+  # 每週二 03:17（台灣時間）重新部署一次，更新 IGDB 的 PC／主機遊戲清單
+  schedule:
+    - cron: "17 19 * * 1"
   workflow_dispatch:
 
 # 同一時間只跑一個部署；新的會排隊，不會兩個同時寫入網站
@@ -146,10 +149,46 @@ jobs:
             --exclude '.DS_Store' \
             --exclude 'README.md' \
             --exclude 'tools/' \
+            --exclude 'data/igdb/' \
             --exclude '.htaccess' \
             --exclude '.well-known/' \
             -e "ssh -p 18765 -o BatchMode=yes -o ConnectTimeout=20" \
             "$SRC/" "${{ secrets.SG_USER }}@${{ secrets.SG_HOST }}:${{ secrets.SG_PATH }}/"
+
+      # PC／主機遊戲清單：在 GitHub 這邊向 IGDB 抓好，只把做好的靜態檔傳上去，網站主機不連 IGDB。
+      # 沒設定 Secrets 或抓取失敗時只顯示警告，伺服器上原有的清單不動。
+      - name: Build IGDB game list
+        id: igdb
+        timeout-minutes: 4
+        continue-on-error: true
+        env:
+          IGDB_CLIENT_ID: ${{ secrets.IGDB_CLIENT_ID }}
+          IGDB_CLIENT_SECRET: ${{ secrets.IGDB_CLIENT_SECRET }}
+        run: |
+          if [ -z "$IGDB_CLIENT_ID" ] || [ -z "$IGDB_CLIENT_SECRET" ]; then
+            echo "::notice::沒有設定 Secrets IGDB_CLIENT_ID / IGDB_CLIENT_SECRET，略過 PC／主機遊戲清單"
+            exit 0
+          fi
+          if python3 "$SRC/tools/build_igdb.py"; then
+            echo "built=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::IGDB 清單沒有更新，網站繼續使用原有的清單"
+          fi
+
+      # 舊清單留 60 天再刪：當天已經拿到舊 manifest 的瀏覽器還找得到它指的檔案
+      - name: Upload IGDB game list
+        if: steps.igdb.outputs.built == '1'
+        timeout-minutes: 2
+        env:
+          SG_PATH: ${{ secrets.SG_PATH }}
+        run: |
+          rsync -az --delay-updates -e "ssh -p 18765 -o BatchMode=yes -o ConnectTimeout=20" \
+            "$SRC/data/igdb/" "${{ secrets.SG_USER }}@${{ secrets.SG_HOST }}:${SG_PATH%/}/data/igdb/"
+          ssh -p 18765 -o BatchMode=yes -o ConnectTimeout=20 "${{ secrets.SG_USER }}@${{ secrets.SG_HOST }}" \
+            "find '${SG_PATH%/}/data/igdb' -maxdepth 1 -name 'list-*.json' -mtime +60 -delete"
+          file=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["file"])' "$SRC/data/igdb/manifest.json")
+          curl -s -o /dev/null -D - -H 'Accept-Encoding: gzip, br' -w '下載大小 %{size_download} bytes\n' "$SITE_URL/data/igdb/$file" |
+            grep -iE '^HTTP|content-encoding|cache-control|下載大小' || true
 
       - name: Smoke test
         run: |

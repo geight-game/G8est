@@ -2,6 +2,7 @@
   const $ = (s, el = document) => el.querySelector(s);
   const LS_MINE = "g8est.mine";
   const LS_CUSTOM = "g8est.custom";
+  const LS_WORLD = "g8est.world";   // details of the PC / console games in the player's list
   const LS_NAME = "g8est.name";
   const LS_VIEW = "g8est.view";     // ranking view: "list" or "kv" (key-visual grid)
   const LS_LAYOUT = "g8est.layout"; // top-8 layout: "grid" (3x3) or "pyramid" (1-3-5)
@@ -23,8 +24,24 @@
   let view = load(LS_VIEW, "kv");
   let layout = load(LS_LAYOUT, "grid");
 
+  // PC and console games from IGDB (data/igdb/, built by tools/build_igdb.py). The list is only downloaded when the
+  // picker opens; the games a player picked are saved with their details, so showing a list never needs it.
+  const PLATFORM = { C: "PC", P: "PlayStation", X: "Xbox", N: "Nintendo" };
+  const igdbImg = (cover, size) => `https://images.igdb.com/igdb/image/upload/t_${size}/${cover}.jpg`;
+  const worldGame = (id, title, cover, { en = "", year = 0, plats = "", also = [], rated = 0 } = {}) => ({
+    id, title, en, cover, also, rated: !!rated, world: true,
+    genre: rated ? "分級遊戲" : "",
+    year: [year || "", [...plats].map((p) => PLATFORM[p]).filter(Boolean).join(" / ")].filter(Boolean).join(" · "),
+    img: cover ? igdbImg(cover, "cover_big_2x") : "",
+    thumb: cover ? igdbImg(cover, "cover_small") : "",
+  });
+  let picks = load(LS_WORLD, []);     // PC / console games in my list
+  let world = [];                     // the whole list, most rated first; empty until loaded
+  let worldById = new Map();
+  let worldState = "idle";            // idle | loading | ready | none
+
   const all = () => [...GAMES, ...custom];
-  const byId = (id) => all().find((g) => g.id === id);
+  const byId = (id) => all().find((g) => g.id === id) || worldById.get(id) || picks.find((g) => g.id === id);
   mine = mine.filter((id) => byId(id)).slice(0, MAX);
 
   // ---------- visuals ----------
@@ -40,7 +57,7 @@
   };
   // Square cover: key visual from geight.io when there is one, else a coloured tile with initials
   const cover = (g) => `<div class="cover" style="background:${gradient(g)}">${esc(initials(g.title))}${g.img
-    ? `<img src="${esc(g.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />` : ""}</div>`;
+    ? `<img src="${esc(g.thumb || g.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />` : ""}</div>`;
   // Secondary line: English title (if different), developer, zone, booth
   const sub = (g) => [g.en, g.dev, g.genre === "Custom" ? "自訂" : g.genre, g.year].filter(Boolean).map(esc).join(" · ");
   // Rated (18+) games are hidden by default: they show only when asked for (the 分級遊戲 zone, or a search in the picker)
@@ -185,6 +202,42 @@
     $("#clear").disabled = mine.length === 0;
   }
 
+  // ---------- PC / console games ----------
+  // Compare names without case, accents, spaces or punctuation: "pokemon" finds "Pokémon", "nier automata" "NieR:Automata"
+  const plain = (s) => String(s).normalize("NFKD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+  async function loadWorld() {
+    if (worldState !== "idle") return;
+    worldState = "loading";
+    try {
+      const get = async (url) => { const r = await fetch(url); if (!r.ok) throw r.status; return r.json(); };
+      // The manifest is asked for at most once a day; the list's own name changes with its content, so browsers keep it.
+      const { file } = await get(`data/igdb/manifest.json?d=${new Date().toISOString().slice(0, 10)}`);
+      world = (await get(`data/igdb/${encodeURIComponent(file)}`)).map(([id, name, zh, year, plats, cover, also, rated]) => {
+        const g = worldGame(`w:${id}`, zh || name, cover, { en: zh ? name : "", year, plats, also, rated });
+        g.keys = [g.title, g.en, ...also].filter(Boolean).map(plain);
+        return g;
+      });
+      worldById = new Map(world.map((g) => [g.id, g]));
+      worldState = "ready";
+    } catch { // no list on this server, or no connection: only the G-EIGHT games are offered, and the next opening tries again
+      worldState = "none";
+    }
+    $("#picker-credit").hidden = worldState !== "ready";
+    if (target >= 0) renderResults();
+  }
+
+  // 0 = the whole name, 1 = its beginning, 2 = somewhere else
+  const closeness = (keys, q) => Math.min(...keys.map((k) => (k === q ? 0 : q && k.startsWith(q) ? 1 : 2)));
+
+  // Best match first; on a tie the G-EIGHT games come before the others, which are in order of popularity
+  function searchGames(q) {
+    const ql = q.toLowerCase(), qp = plain(q);
+    const hits = all().filter((g) => matches(g, ql)).map((g) => ({ g, n: closeness([g.title, g.en].filter(Boolean).map(plain), qp) }));
+    if (qp) for (const g of world) if (g.keys.some((k) => k.includes(qp))) hits.push({ g, n: closeness(g.keys, qp) });
+    return hits.sort((a, b) => a.n - b.n).slice(0, 50).map((h) => h.g);
+  }
+
   // ---------- picker popup ----------
   let target = -1; // slot index the picker fills; equal to mine.length means "append"
 
@@ -193,9 +246,8 @@
     const ul = $("#results");
     const ql = q.toLowerCase();
     const current = mine[target];
-    const pool = all().filter((g) => visible(g, !!q));
-    // Empty query: browse the whole catalog in booth order
-    const found = (q ? pool.filter((g) => matches(g, ql)) : pool).slice(0, q ? 50 : 300);
+    // Empty query: browse the whole G-EIGHT catalog in booth order
+    const found = q ? searchGames(q) : all().filter((g) => visible(g)).slice(0, 300);
     let html = found.map((g) => {
       const isCur = g.id === current;
       const has = mine.includes(g.id);
@@ -204,8 +256,9 @@
         <div class="meta"><b>${esc(g.title)}</b><small>${sub(g)}</small></div>
         <span class="add">${isCur ? "目前" : has ? "已選" : current ? "換上" : "+ 選擇"}</span></li>`;
     }).join("");
-    if (q && !found.length) html = `<li class="disabled none">找不到「${esc(q)}」。</li>`;
-    const exact = all().some((g) => g.title.toLowerCase() === ql || (g.en && g.en.toLowerCase() === ql));
+    if (q && worldState === "loading") html += `<li class="disabled none">正在載入更多遊戲…</li>`;
+    else if (q && !found.length) html = `<li class="disabled none">找不到「${esc(q)}」。</li>`;
+    const exact = [...all(), ...found].some((g) => g.title.toLowerCase() === ql || (g.en && g.en.toLowerCase() === ql));
     const boothQuery = /^[a-z]{2}-?\d+$/i.test(q); // a booth number, not a game name
     if (q && !exact && !boothQuery) {
       html += `<li data-new="${esc(q)}"><div class="cover" style="background:#2b3042">+</div>
@@ -218,6 +271,8 @@
   function persist() {
     store(LS_MINE, mine);
     store(LS_CUSTOM, custom);
+    picks = mine.filter((id) => id.startsWith("w:")).map(byId).map(({ keys, ...g }) => g);
+    store(LS_WORLD, picks);
     renderGrid();
     renderResults();
     renderBoard();
@@ -244,6 +299,8 @@
     const g = byId(mine[target]);
     $("#picker-title").textContent = g ? `第 ${target + 1} 名：更換《${g.title}》` : `第 ${target + 1} 名：選擇遊戲`;
     $("#game-search").value = "";
+    if (worldState === "none") worldState = "idle"; // the last download failed: try again
+    loadWorld();
     renderResults();
     const d = $("#picker");
     if (d.showModal) d.showModal(); else d.setAttribute("open", "");
@@ -269,8 +326,10 @@
   }
 
   // ---------- share link ----------
+  // A PC / console game carries its cover and title (w:<id>~<cover>~<title>), so opening a link needs no game list.
   const encodeList = (ids) => ids.map((id) => {
     const g = byId(id);
+    if (g && g.world) return `${id}~${g.cover}~${encodeURIComponent(g.title)}`;
     return g && g.genre === "Custom" ? "~" + encodeURIComponent(g.title) : id;
   }).join(",");
 
@@ -280,6 +339,10 @@
       if (part.startsWith("~")) {
         let title; try { title = decodeURIComponent(part.slice(1)).slice(0, 80); } catch { continue; }
         out.push({ custom: title });
+      } else if (part.startsWith("w:")) {
+        const m = part.match(/^(w:\d+)~([a-z0-9]*)~(.+)$/);
+        let title; try { title = m && decodeURIComponent(m[3]).slice(0, 120); } catch { continue; }
+        if (title) out.push({ id: m[1], world: worldGame(m[1], title, m[2]) });
       } else if (GAMES.some((g) => g.id === part)) out.push({ id: part });
     }
     return out;
@@ -299,13 +362,14 @@
     // Preview the shared list in the grid without touching the saved one
     const saved = mine;
     mine = list.map((x) => x.id || slug(x.custom));
-    const tmpCustom = custom;
+    const tmpCustom = custom, tmpPicks = picks;
+    picks = [...picks, ...list.filter((x) => x.world).map((x) => x.world)];
     custom = [...custom, ...list.filter((x) => x.custom).map((x) => ({ id: slug(x.custom), title: x.custom, year: "", genre: "Custom", seed: 0 }))];
     showTab("editor");
     renderGrid();
     $("#grid").style.pointerEvents = "none"; // preview only until adopted or dismissed
     // restore after preview render; adoption re-applies
-    mine = saved; custom = tmpCustom;
+    mine = saved; custom = tmpCustom; picks = tmpPicks;
   }
 
   function adoptShared() {
@@ -316,7 +380,10 @@
         const id = slug(x.custom) || "game";
         if (!byId(id)) custom.push({ id, title: x.custom, year: "", genre: "Custom", seed: 0 });
         mine.push(id);
-      } else mine.push(x.id);
+      } else {
+        if (x.world && !byId(x.id)) picks.push(x.world);
+        mine.push(x.id);
+      }
     }
     shared = null;
     $("#shared-banner").hidden = true;
@@ -325,6 +392,8 @@
     persist();
     say("已存成你的清單。");
   }
+
+  const hasWorld = () => mine.some((id) => id.startsWith("w:"));
 
   // ---------- image export ----------
   function drawImage(kv = {}) { // kv: game id -> CORS-loaded key visual
@@ -419,7 +488,7 @@
       lines.forEach((ln, k) => x.fillText(ln, px + m, py + S - m - (lines.length - 1 - k) * tf * 1.2));
     }
     x.fillStyle = "#7a8891"; x.font = "500 26px system-ui, sans-serif";
-    x.fillText("G8est · G-EIGHT 歷屆參展遊戲", PAD, H - 80);
+    x.fillText(hasWorld() ? "G8est · 部分遊戲封面來自 IGDB.com" : "G8est · G-EIGHT 歷屆參展遊戲", PAD, H - 80);
     return c;
   }
 
@@ -543,7 +612,7 @@
   function shareText() {
     const names = mine.map(byId).filter(Boolean).map((g) => g.title);
     const top = names.slice(0, 3).join("、") + (names.length > 3 ? "…" : "");
-    return `${titleText()}：${top}\n你最愛的 G-EIGHT 遊戲是哪款？ #G8est #GEIGHT`;
+    return `${titleText()}：${top}\n你最愛的${hasWorld() ? "" : " G-EIGHT "}遊戲是哪款？ #G8est #GEIGHT`;
   }
   // Facebook, X, LINE and Threads share the list link. Instagram takes no links, so it gets the picture instead.
   // On a phone these https links are the ones the apps claim (universal / app links), so a tap opens the
