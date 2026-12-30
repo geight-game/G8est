@@ -62,6 +62,31 @@
         <h2 class="name-title"><input id="name" type="text" maxlength="16" placeholder="輸入你的名字" aria-label="你的名字" autocomplete="nickname" /><label for="name" class="name-edit" title="編輯名字" aria-hidden="true">✎</label>的G8est</h2>
       </div>
 
+      <!-- Steam account link (api/steam/*.php); nothing else uses it yet -->
+      <div id="steam" class="steam">
+        <div class="steam-out">
+          <div class="steam-text">
+            <b>連結 Steam 帳號</b>
+            <small>我們只會取得你的 Steam 帳號 ID、名稱和頭像，隨時可以解除連結並刪除資料。</small>
+            <label class="chk"><input type="checkbox" id="steam-wl" /> 同時讀取我的 Steam 願望清單（選用）</label>
+          </div>
+          <a id="steam-login" class="btn steam-btn" href="api/steam/login.php">用 Steam 登入</a>
+        </div>
+        <div class="steam-in" hidden>
+          <img id="steam-avatar" alt="" width="44" height="44" referrerpolicy="no-referrer" onerror="this.hidden=true" />
+          <div class="steam-text">
+            <span>已連結 <a id="steam-name" target="_blank" rel="noopener"></a></span>
+            <label class="chk"><input type="checkbox" id="steam-wl-on" /> 讀取願望清單</label>
+            <small id="steam-wl-info"></small>
+          </div>
+          <div class="steam-acts">
+            <button id="steam-logout" type="button" class="btn small ghost">登出</button>
+            <button id="steam-forget" type="button" class="btn small ghost danger">解除連結並刪除資料</button>
+          </div>
+        </div>
+        <p id="steam-msg" class="steam-msg" role="status"></p>
+      </div>
+
       <div class="layout-bar">
         <div class="seg" id="layout-seg" role="group" aria-label="圖片排版">
           <button type="button" data-layout="grid">九宮格</button>

@@ -105,6 +105,30 @@ jobs:
           exit 1
           EOS
 
+      # Steam 連結的設定檔放在 public_html 外面（g8est-private/config.php），網站上讀不到。
+      # 金鑰放在 Siteground ENV 的 Secret STEAM_API_KEY；沒設定就跳過，伺服器上原有的設定檔不動。
+      # 金鑰經由 ssh 的標準輸入寫過去，不會出現在指令參數或記錄裡。
+      - name: Write Steam config
+        timeout-minutes: 1
+        env:
+          SG_PATH: ${{ secrets.SG_PATH }}
+          STEAM_API_KEY: ${{ secrets.STEAM_API_KEY }}
+        run: |
+          if [ -z "$STEAM_API_KEY" ]; then
+            echo "::notice::沒有設定 Secret STEAM_API_KEY，略過 Steam 設定檔（伺服器上原有的保持不變）"
+            exit 0
+          fi
+          key=$(printf '%s' "$STEAM_API_KEY" | tr -d '[:space:]')
+          if ! printf '%s' "$key" | grep -Eq '^[0-9A-Fa-f]{32}$'; then
+            echo "::error::STEAM_API_KEY 格式不對：Steam Web API 金鑰是 32 個英數字（0-9、A-F）"
+            exit 1
+          fi
+          dir="$(dirname "${SG_PATH%/}")/g8est-private"
+          printf "<?php\n// Written by the deploy workflow from the STEAM_API_KEY secret. Do not edit here.\nreturn [\n    'site_url' => '%s',\n    'steam_api_key' => '%s',\n    'db_path' => __DIR__ . '/data/g8est.sqlite',\n];\n" "${SITE_URL%/}" "$key" |
+            ssh -p 18765 -o BatchMode=yes -o ConnectTimeout=20 "${{ secrets.SG_USER }}@${{ secrets.SG_HOST }}" \
+              "umask 077 && mkdir -p '$dir' && cat > '$dir/config.php.new' && mv '$dir/config.php.new' '$dir/config.php'"
+          echo "已寫入 $dir/config.php"
+
       # 在 index.html 的 CSS / JS 網址後面加上 ?v=<commit>，每次部署網址都不同，
       # 瀏覽器就不會繼續用快取裡的舊版 app.js / games.js（只改這次 checkout 的副本，不動 repo）
       - name: Stamp asset versions
@@ -134,4 +158,12 @@ jobs:
           echo "$SITE_URL 回應 HTTP $code"
           if [ "$code" != "200" ]; then
             echo "::warning::網站回應不是 200（可能是 DNS／SSL 還沒設好，或 SiteGround 快取尚未更新）"
+          fi
+          # Steam 連結：200 = 已設定；503 = 伺服器上還沒有 g8est-private/config.php
+          code=$(curl -s -o /tmp/me.json -w '%{http_code}' "$SITE_URL/api/steam/me.php" || true)
+          echo "Steam API 回應 HTTP $code：$(head -c 200 /tmp/me.json)"
+          if [ "$code" = "503" ]; then
+            echo "::warning::Steam 連結還沒設定：請在 Siteground ENV 新增 Secret STEAM_API_KEY 後重新部署"
+          elif [ "$code" != "200" ]; then
+            echo "::warning::/api/steam/me.php 沒有正常回應，請確認主機有執行 PHP"
           fi
