@@ -8,9 +8,11 @@ Run it by hand now and then, look over the diff, and commit it; build_igdb.py ap
 
 It reads the list that is live on the site. For each game the first of these wins:
   1. tools/zh_overrides.json  hand-written, {"IGDB id": "title"} ("" = keep the English title)
-  2. the Steam store in Traditional Chinese (the publisher's own title)
+  2. the Steam store in Traditional Chinese (the publisher's own title, used as it is but for edition names)
   3. Wikidata zh-tw, IGDB's Traditional Chinese title, Wikidata zh-hant, zh-hk
-  4. a simplified title, converted to Traditional characters
+  4. a title only known from Chinese sources without a region. When it is in simplified characters nothing says it is
+     used in Taiwan: a game sold on Steam then keeps the title Steam shows (English), any other game gets the title
+     converted to Traditional characters
 The other Chinese titles are kept as search words.
 Output: {"IGDB id": [title, search word, ...]}
 """
@@ -54,7 +56,7 @@ SERIES = [
     (r"Age of Empires", "帝國時代", "世紀帝國"),
     (r"Fallout", "^輻射", "異塵餘生"),
     (r"Far Cry", "孤島驚魂", "極地戰嚎"),
-    (r"Final Fantasy", "最終幻想", "太空戰士"),
+    (r"Final Fantasy", "太空戰士", "最終幻想"),
     (r"Halo", "^(光環|光暈)", "最後一戰"),
     (r"Hitman", "^(殺手|代號47)", "刺客任務"),
     (r"Left 4 Dead", "求生之路", "惡靈勢力"),
@@ -79,7 +81,7 @@ SERIES = [
     (r"Zelda", "塞爾達", "薩爾達"),
 ]
 # Steam often sells an older game under the name of a later edition
-EDITION = re.compile(r"\s*[-–—:：]?\s*(?:N7 ?)?(?:數位)?(?:終極|豪華|傳承|決定|完整|重製|年度|經典典藏|典藏|加強|增強|高級)(?:版|合輯)$")
+EDITION = re.compile(r"\s*[-–—－:：]?\s*(?:N7 ?)?(?:數位)?(?:終極|豪華|傳承|決定|完整|重製|年度|經典典藏|典藏|加強|增強|高級)(?:版|合輯)$")
 ENGLISH_EDITION = re.compile(r"edition|remaster|remake|deluxe|definitive|complete|collection|royal|ultimate|enhanced|redux|hd\b|goty", re.I)
 
 
@@ -124,13 +126,13 @@ def traditional(s):
     return re.sub(r"裡(?!面|的|$)", "里", S2T.convert(s))
 
 
-def taiwan(title, english):
+def taiwan(title, english, from_steam=False):
     for en, zh, tw in SERIES:
-        if re.search(en, english, re.I):
+        if (not from_steam or en == "Final Fantasy") and re.search(en, english, re.I):
             title = re.sub(zh, tw, title)
     if not ENGLISH_EDITION.search(english):
         title = EDITION.sub("", title)
-    return title.strip(" -–—:：")
+    return title.strip(" -–—－:：")
 
 
 def clean(s):
@@ -198,19 +200,25 @@ def main():
         is_trad = [s for s in igdb if T2S.convert(s) != s]
         order = [("steam", on_steam.get(steam.get(i)))] + [("zh-tw", lab.get("zh-tw"))] + [("igdb", s) for s in is_trad] + [
             ("zh-hant", lab.get("zh-hant")), ("zh-hk", lab.get("zh-hk")), ("zh", lab.get("zh"))] + [("igdb-cn", s) for s in igdb]
-        order = [(k, s) for k, s in order if s and CJK.search(taiwan(traditional(s), name))]
+        order = [(k, s) for k, s in order if s and CJK.search(taiwan(traditional(s), name, k == "steam"))]
         if str(gid) in overrides:
             order.insert(0, ("override", overrides[str(gid)]))
         if not order:
             continue
-        title = order[0][1] if order[0][0] == "override" else taiwan(traditional(order[0][1]), name)
+        kind, first = order[0]
         words = []
+        title = first if kind == "override" else taiwan(traditional(first), name, kind == "steam")
+        if kind in ("zh", "igdb-cn") and T2S.convert(first) == first and S2T.convert(first) != first and steam.get(i) in on_steam \
+                and not any(re.fullmatch(re.escape(tw) + r"[\sIVX\d]*", title) for _, _, tw in SERIES):  # a known series + number
+            words, title, kind = [title], "", "steam, in English"
         for _, s in order:
             for v in (s, T2S.convert(s)):
+                if "Final Fantasy" in name:  # findable under both names
+                    words += [w for w in [re.sub("最[終终]幻想", "太空戰士", v)] if w != v and w not in words]
                 if v and v != title and v not in words:
                     words.append(v)
         out[str(gid)] = [title, *words[:6]]
-        source[order[0][0]] += 1
+        source[kind] += 1
     with open(os.path.join(HERE, "zh_titles.json"), "w", encoding="utf-8") as f:
         f.write("{\n" + ",\n".join(f"{json.dumps(k)}: {json.dumps(v, ensure_ascii=False)}" for k, v in out.items()) + "\n}\n")
     for n in (300, 1000, 3000, len(games)):
