@@ -546,19 +546,33 @@
     return `${titleText()}：${top}\n你最愛的 G-EIGHT 遊戲是哪款？ #G8est #GEIGHT`;
   }
   // Facebook, X, LINE and Threads share the list link. Instagram takes no links, so it gets the picture instead.
+  // On a phone these https links are the ones the apps claim (universal / app links), so a tap opens the
+  // installed app with the post filled in; without the app they open the same page in the browser.
   const SHARE = {
     facebook: (u) => `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(u)}`,
     x: (u, t) => `https://x.com/intent/post?text=${encodeURIComponent(t)}&url=${encodeURIComponent(u)}`,
-    line: (u, t) => `https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(u)}&text=${encodeURIComponent(t)}`,
+    line: (u, t, phone) => phone
+      ? `https://line.me/R/share?text=${encodeURIComponent(t + "\n" + u)}` // LINE's own app link
+      : `https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(u)}&text=${encodeURIComponent(t)}`,
     threads: (u, t) => `https://www.threads.net/intent/post?text=${encodeURIComponent(t + "\n" + u)}`,
   };
-  const canShareFiles = () => matchMedia("(pointer: coarse)").matches && !!navigator.canShare &&
+  const isPhone = () => matchMedia("(pointer: coarse)").matches;
+  const canShareFiles = () => isPhone() && !!navigator.canShare &&
     navigator.canShare({ files: [new File([""], "t.jpg", { type: "image/jpeg" })] });
 
   function shareTo(where) {
     if (!mine.length) return say("先選幾款遊戲再分享。");
     if (where === "instagram") return shareInstagram();
-    const tab = window.open(SHARE[where](shareUrl(), shareText()), "_blank", "width=640,height=640");
+    const phone = isPhone();
+    const url = SHARE[where](shareUrl(), shareText(), phone);
+    if (phone) {
+      // A plain link tap, not a sized pop-up window: phones hand app links to the installed app only then.
+      const a = document.createElement("a");
+      a.href = url; a.target = "_blank"; a.rel = "noopener";
+      document.body.appendChild(a); a.click(); a.remove();
+      return;
+    }
+    const tab = window.open(url, "_blank", "width=640,height=640");
     if (tab) tab.opener = null;
     else say("瀏覽器擋住了分享視窗，請允許彈出視窗後再試一次。", 6000);
   }
