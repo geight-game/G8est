@@ -9,6 +9,7 @@ Inspired by [my9games.net](https://my9games.net/en) (shareable 3x3 picks) and [s
 - **Game list (遊戲列表)**: every game in catalog order (newest year first, then booth). There is no ranking and no score.
 - **My Top 8**: click a box to pick a game from the popup, reorder with the arrows. Games not in the catalog can be added on the spot.
 - **Share**: download the picture as a JPEG of at most 1 MB, or copy a link that carries your list in the URL hash (no server needed).
+  Facebook, X, LINE and Threads share that link; Instagram gets the picture. Link previews use the fixed card `assets/og.jpg` (1200x630) set in the `og:` tags of `index.html`, because the list after `#` never reaches the server.
 
 ## Prototype limits
 
