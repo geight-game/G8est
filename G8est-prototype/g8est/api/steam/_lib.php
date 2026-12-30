@@ -134,9 +134,8 @@ function account(string $steamid): ?array {
     return $st->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 
-// What the page gets back: no API key, no raw session data.
+// What the page gets back: no API key, no raw session data, no wishlist (it is only kept on the server).
 function public_account(array $a): array {
-    $wl = $a['wishlist_json'] ? json_decode($a['wishlist_json'], true) : [];
     return [
         'linked' => true,
         'steamid' => $a['steamid'],
@@ -145,12 +144,5 @@ function public_account(array $a): array {
         'profileUrl' => $a['profile_url'],
         'profilePublic' => (bool) $a['profile_public'],
         'linkedAt' => $a['linked_at'],
-        'wishlist' => [
-            'consent' => (bool) $a['wishlist_consent'],
-            'status' => $a['wishlist_status'],
-            'count' => count($wl),
-            'appids' => array_column($wl, 'appid'),
-            'fetchedAt' => $a['wishlist_fetched_at'],
-        ],
     ];
 }

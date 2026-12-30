@@ -9,12 +9,13 @@ Inspired by [my9games.net](https://my9games.net/en) (shareable 3x3 picks) and [s
 - **Game list (遊戲列表)**: every game in catalog order (newest year first, then booth). There is no ranking and no score.
 - **My Top 8**: click a box to pick a game from the popup, reorder with the arrows. Games not in the catalog can be added on the spot.
 - **Share**: download the picture as a JPEG of at most 1 MB, or copy a link that carries your list in the URL hash (no server needed).
+  Facebook, X, LINE and Threads share that link; Instagram gets the picture. Link previews use the fixed card `assets/og.jpg` (1200x630) set in the `og:` tags of `index.html`, because the list after `#` never reaches the server.
 
 ## Prototype limits
 
 - Static site; the only server part is the Steam link. Your list lives in `localStorage` in your own browser.
 - `data/games.js` holds the G-EIGHT exhibitor games of 2022–2026 (708 titles), built by `tools/build_catalog.py` from the public exhibitor posts on geight.io. There is one entry per game: a game shown in several years keeps its newest post (title, developer, booth, key visual, intro) and `years` lists every year it was shown. Posts of the same year stay separate unless their titles match exactly, so an all-ages and an 18+ edition are two entries. Rated games are hidden by default: the game list shows them only when the 分級遊戲 zone is picked, and the picker only when searching. To refresh it, run `python3 tools/build_catalog.py` (behind a TLS-intercepting proxy, set `SSL_CERT_FILE` to its CA bundle).
-- **Steam account link** (`api/steam/`, PHP): visitors sign in through Steam OpenID. The server verifies the sign-in with Steam, reads the profile (name, avatar) with the Steam Web API and stores it in SQLite. Reading the wishlist is optional and needs the visitor's consent. Nothing else uses the link yet. The settings (including the Steam Web API key) and the database live outside `public_html`: the deploy workflow writes `config.php` from the `STEAM_API_KEY` secret (template: `deploy/g8est-private/config.example.php`).
+- **Steam account link** (`api/steam/`, PHP): visitors sign in through Steam OpenID. The server verifies the sign-in with Steam, reads the profile (name, avatar) with the Steam Web API and stores it in SQLite. The wishlist is read on every sign-in (Steam only returns it when it is public) and kept on the server; the page does not show it. Nothing else uses the link yet. The settings (including the Steam Web API key) and the database live outside `public_html`: the deploy workflow writes `config.php` from the `STEAM_API_KEY` secret (template: `deploy/g8est-private/config.example.php`).
 
 ## Run it
 
@@ -44,5 +45,5 @@ python3 -m http.server 8000
 | `app.js` | Game list, editor, sharing, image export |
 | `data/games.js` | G-EIGHT 2022–2026 exhibitor game catalog (generated) |
 | `tools/build_catalog.py` | Rebuilds `data/games.js` from geight.io (not deployed) |
-| `api/steam/*.php` | Steam sign-in, account data, wishlist consent, sign-out / delete |
+| `api/steam/*.php` | Steam sign-in, account data, sign-out / delete |
 | `../../deploy/g8est-private/config.example.php` | Server settings template (Steam API key, database path) |

@@ -5,6 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>G8est — G-EIGHT 遊戲列表</title>
   <meta name="description" content="從 G-EIGHT 2022–2026 參展遊戲選出你最愛的八款，下載圖片分享出去。" />
+  <!-- Link previews (Facebook, LINE, Threads, X). The list sits after # and never reaches the server, so every share shows this same card. -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="G-EIGHT" />
+  <meta property="og:url" content="https://g8est.geight.io/" />
+  <meta property="og:title" content="選出你的 G8est — G-EIGHT 遊戲列表" />
+  <meta property="og:description" content="從 G-EIGHT 2022–2026 參展遊戲選出你最愛的八款，分享給朋友。" />
+  <meta property="og:image" content="https://g8est.geight.io/assets/og.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="選出你的 G8est：G-EIGHT 2026 主視覺與雪怪、水母、ININ、DIDI" />
+  <meta property="og:locale" content="zh_TW" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -65,19 +77,12 @@
       <!-- Steam account link (api/steam/*.php); nothing else uses it yet -->
       <div id="steam" class="steam">
         <div class="steam-out">
-          <div class="steam-text">
-            <b>連結 Steam 帳號</b>
-            <small>我們只會取得你的 Steam 帳號 ID、名稱和頭像，隨時可以解除連結並刪除資料。</small>
-            <label class="chk"><input type="checkbox" id="steam-wl" /> 同時讀取我的 Steam 願望清單（選用）</label>
-          </div>
           <a id="steam-login" class="btn steam-btn" href="api/steam/login.php">用 Steam 登入</a>
         </div>
         <div class="steam-in" hidden>
           <img id="steam-avatar" alt="" width="44" height="44" referrerpolicy="no-referrer" onerror="this.hidden=true" />
           <div class="steam-text">
             <span>已連結 <a id="steam-name" target="_blank" rel="noopener"></a></span>
-            <label class="chk"><input type="checkbox" id="steam-wl-on" /> 讀取願望清單</label>
-            <small id="steam-wl-info"></small>
           </div>
           <div class="steam-acts">
             <button id="steam-logout" type="button" class="btn small ghost">登出</button>
@@ -102,7 +107,7 @@
         <span id="status" class="status" role="status"></span>
       </div>
       <div class="share-row" id="share-row">
-        <span class="share-label">分享圖片到</span>
+        <span class="share-label">分享到</span>
         <button type="button" class="sbtn fb" data-share="facebook">Facebook</button>
         <button type="button" class="sbtn x" data-share="x">X</button>
         <button type="button" class="sbtn line" data-share="line">LINE</button>
