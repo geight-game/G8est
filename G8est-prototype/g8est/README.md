@@ -6,6 +6,7 @@ Inspired by [my9games.net](https://my9games.net/en) (shareable 3x3 picks) and [s
 
 ## How it works
 
+- **Landing page**: shown before the app on each visit (solid colour for now, `--landing-bg` in `styles.css`), with the title text and the 用 Steam 登入 button; a small 不登入繼續 link in the top-right corner skips it for the rest of the tab session. A Steam sign-in, or arriving signed in, goes straight to 我的G8est; share links skip the landing page.
 - **Game list (遊戲列表)**: every game in catalog order (newest year first, then booth). There is no ranking and no score.
 - **My Top 8**: click a box to pick a game from the popup, reorder with the arrows. Games not in the catalog can be added on the spot.
 - **Share**: download the picture as a JPEG of at most 1 MB, or copy a link that carries your list in the URL hash (no server needed).
