@@ -614,6 +614,23 @@
 
   let fitName = () => {};
 
+  // ---------- landing page ----------
+  // Shown on each visit until the visitor signs in with Steam or picks 不登入繼續 (remembered for this tab
+  // session). Share links and the return from Steam skip it.
+  const SS_ENTERED = "g8est.entered";
+  function leaveLanding(tab = "editor") {
+    try { sessionStorage.setItem(SS_ENTERED, "1"); } catch {}
+    if (!document.body.classList.contains("landing-on")) return;
+    document.body.classList.remove("landing-on");
+    showTab(tab);
+  }
+  function initLanding() {
+    let entered = false;
+    try { entered = sessionStorage.getItem(SS_ENTERED) === "1"; } catch {}
+    if (entered || /^#l=/.test(location.hash)) document.body.classList.remove("landing-on");
+    $("#landing-skip").addEventListener("click", () => leaveLanding());
+  }
+
   function showTab(name) {
     document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("is-active", b.dataset.tab === name));
     document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("is-active", p.id === name));
@@ -623,7 +640,6 @@
 
   function bind() {
     document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
-    document.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.goto)));
     $("#rank-search").addEventListener("input", renderBoard);
     $("#rank-genre").addEventListener("change", renderBoard);
     $("#rank-year").addEventListener("change", renderBoard);
@@ -767,7 +783,6 @@
   // ---------- Steam account link (server: api/steam/*.php) ----------
   // Only the server can verify a Steam sign-in, so on a static preview the panel just says it is unavailable.
   const STEAM_MSG = {
-    linked: "已連結 Steam 帳號。",
     cancelled: "已取消 Steam 登入。",
     expired: "登入逾時，請再試一次。",
     error: "Steam 登入沒有成功，請再試一次。",
@@ -780,9 +795,10 @@
   function renderSteam(me) {
     const box = $("#steam");
     const on = !!(me && me.linked);
-    box.querySelector(".steam-out").hidden = on;
     box.querySelector(".steam-in").hidden = !on;
+    box.hidden = !on && !$("#steam-msg").textContent;
     if (!on) return;
+    leaveLanding(); // signed in: straight to picking the top eight
     $("#steam-avatar").src = me.avatar || "";
     $("#steam-avatar").hidden = !me.avatar;
     $("#steam-name").textContent = me.name || me.steamid;
@@ -793,24 +809,25 @@
     $("#steam-login").classList.add("is-disabled");
     $("#steam-login").setAttribute("aria-disabled", "true");
     $("#steam-login").removeAttribute("href");
-    $("#steam-msg").textContent = text;
+    $("#landing-msg").textContent = text;
   }
+  const steamSay = (text) => { $("#steam-msg").textContent = text; $("#steam").hidden = false; };
 
   async function initSteam() {
     const m = location.hash.match(/^#steam=(\w+)$/);
     if (m) {
-      $("#steam-msg").textContent = STEAM_MSG[m[1]] || "";
       history.replaceState(null, "", location.pathname);
-      showTab("editor");
+      if (m[1] === "linked") leaveLanding(); // the panel itself shows the account
+      else $("#landing-msg").textContent = STEAM_MSG[m[1]] || ""; // cancelled or failed: back on the landing page
     }
     $("#steam-logout").addEventListener("click", async () => {
-      try { renderSteam(await steamPost("api/steam/logout.php")); $("#steam-msg").textContent = "已登出 Steam。"; }
-      catch { $("#steam-msg").textContent = "登出失敗，請再試一次。"; }
+      try { steamSay("已登出 Steam。"); renderSteam(await steamPost("api/steam/logout.php")); }
+      catch { steamSay("登出失敗，請再試一次。"); }
     });
     $("#steam-forget").addEventListener("click", async () => {
       if (!confirm("解除 Steam 連結，並刪除我們存的帳號名稱、頭像和願望清單？")) return;
-      try { renderSteam(await steamPost("api/steam/logout.php?forget=1")); $("#steam-msg").textContent = "已解除連結並刪除資料。"; }
-      catch { $("#steam-msg").textContent = "刪除失敗，請再試一次。"; }
+      try { steamSay("已解除連結並刪除資料。"); renderSteam(await steamPost("api/steam/logout.php?forget=1")); }
+      catch { steamSay("刪除失敗，請再試一次。"); }
     });
     try {
       const r = await fetch("api/steam/me.php", { credentials: "same-origin" });
@@ -822,6 +839,7 @@
     }
   }
 
+  initLanding();
   fillGenres();
   bind();
   watchBoardEnd();

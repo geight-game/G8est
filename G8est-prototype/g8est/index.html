@@ -19,12 +19,32 @@
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body>
+<body class="landing-on">
+  <!-- LANDING: shown before the app until the visitor signs in with Steam or picks 不登入繼續 (app.js decides) -->
+  <section id="landing" class="landing" aria-labelledby="landing-title">
+    <div class="cast" aria-hidden="true">
+      <img class="c-jelly-pink float" src="assets/chars/jelly-pink.png" alt="" />
+      <img class="c-jelly-yellow float slow" src="assets/chars/jelly-yellow.png" alt="" />
+      <img class="c-yeti-blue" src="assets/chars/yeti-blue.png" alt="" />
+      <img class="c-yeti-white" src="assets/chars/yeti-white.png" alt="" />
+    </div>
+    <div class="landing-in">
+      <img class="landing-logo" src="assets/g8-logo.png" alt="G-EIGHT" width="133" height="40" />
+      <p class="eyebrow">G-EIGHT 2022–2026 參展遊戲</p>
+      <h1 id="landing-title">G-EIGHT 最好玩的是哪款？</h1>
+      <p class="sub">從歷屆參展遊戲選出你最愛的八款。</p>
+      <a id="steam-login" class="btn cta steam-btn" href="api/steam/login.php">用 Steam 登入</a>
+      <p class="landing-note">登入後會讀取你的 Steam 公開個人資料與願望清單。</p>
+      <p id="landing-msg" class="landing-msg" role="status"></p>
+    </div>
+    <button id="landing-skip" type="button" class="landing-skip">不登入繼續</button>
+  </section>
+
   <header class="top">
     <a class="logo" href="./"><img src="assets/g8-logo.png" alt="G-EIGHT" width="133" height="40" /></a>
     <nav>
-      <button class="tab is-active" data-tab="rankings">遊戲列表</button>
-      <button class="tab" data-tab="editor">我的G8est</button>
+      <button class="tab is-active" data-tab="editor">我的G8est</button>
+      <button class="tab" data-tab="rankings">遊戲列表</button>
     </nav>
   </header>
 
@@ -36,20 +56,7 @@
     </div>
 
     <!-- RANKINGS -->
-    <section id="rankings" class="panel is-active">
-      <div class="hero">
-        <div class="cast" aria-hidden="true">
-          <img class="c-jelly-pink float" src="assets/chars/jelly-pink.png" alt="" />
-          <img class="c-jelly-yellow float slow" src="assets/chars/jelly-yellow.png" alt="" />
-          <img class="c-yeti-blue" src="assets/chars/yeti-blue.png" alt="" />
-          <img class="c-yeti-white" src="assets/chars/yeti-white.png" alt="" />
-        </div>
-        <p class="eyebrow">G-EIGHT 2022–2026 參展遊戲</p>
-        <h1>G-EIGHT 最好玩的是哪款？</h1>
-        <p class="sub">從歷屆參展遊戲選出你最愛的八款。</p>
-        <button class="btn cta" data-goto="editor">選出我的前八名 →</button>
-      </div>
-
+    <section id="rankings" class="panel">
       <div class="filters">
         <input id="rank-search" type="search" placeholder="搜尋遊戲、開發者或攤位…" />
         <select id="rank-year" aria-label="參展年份"><option value="">全部年份</option></select>
@@ -64,7 +71,7 @@
     </section>
 
     <!-- EDITOR -->
-    <section id="editor" class="panel">
+    <section id="editor" class="panel is-active">
       <div class="editor-head">
         <div class="name-cast" aria-hidden="true">
           <img class="c-inin hop" src="assets/chars/inin.png" alt="" />
@@ -74,11 +81,8 @@
         <h2 class="name-title"><input id="name" type="text" maxlength="16" placeholder="輸入你的名字" aria-label="你的名字" autocomplete="nickname" /><label for="name" class="name-edit" title="編輯名字" aria-hidden="true">✎</label>的G8est</h2>
       </div>
 
-      <!-- Steam account link (api/steam/*.php); nothing else uses it yet -->
-      <div id="steam" class="steam">
-        <div class="steam-out">
-          <a id="steam-login" class="btn steam-btn" href="api/steam/login.php">用 Steam 登入</a>
-        </div>
+      <!-- Steam account (api/steam/*.php): shown once signed in; signing in happens on the landing page -->
+      <div id="steam" class="steam" hidden>
         <div class="steam-in" hidden>
           <img id="steam-avatar" alt="" width="44" height="44" referrerpolicy="no-referrer" onerror="this.hidden=true" />
           <div class="steam-text">
